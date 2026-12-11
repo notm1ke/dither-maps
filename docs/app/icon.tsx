@@ -1,4 +1,4 @@
-import { H, RUNS, W } from '@/components/wordmark';
+import { H, RUNS, W } from '@/components/mark-pixels';
 
 // the logo's mark on a dark rounded square, so it reads on light and dark tab bars alike
 export const size = { width: 32, height: 32 };
