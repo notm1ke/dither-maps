@@ -334,9 +334,12 @@ export class DitherMap {
 	}
 
 	/** Called with the camera each time it changes (every frame of a flight). Returns an unsubscribe. */
-	onCamera(listener: (camera: Camera) => void) {
+	onCamera(listener: (camera: Camera) => void): () => void {
 		this.cameraListeners.add(listener);
-		return () => this.cameraListeners.delete(listener);
+		// a block, not `() => set.delete()`: an unsubscribe that returns a boolean can't be returned from a React effect
+		return () => {
+			this.cameraListeners.delete(listener);
+		};
 	}
 
 	private clampZoom(zoom: number) {

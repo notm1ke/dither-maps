@@ -1,0 +1,144 @@
+---
+title: Controlling the Map
+description: Move the camera and read the map from your own code, with a ref or useMap().
+---
+
+import { story } from '@/components/stories/controls.story';
+
+<story.WithControl />
+
+The buttons use a `ref` on the map, the readout in the corner uses `useMap()` inside it, and clicking the map flies in on the place you clicked.
+
+## Two Ways In
+
+Both give you the same engine, of type `DitherMapInstance`:
+
+| | Use it from | Typical use |
+| --- | --- | --- |
+| `ref` | Anywhere: the component that renders `<DitherMap>`, or one you pass the ref to | A toolbar, a search box, a list beside the map |
+| `useMap()` | A component inside `<DitherMap>` | Something that belongs with the map: a readout, a control drawn over it, a layer that moves the camera |
+
+Prefer props when the view follows your state: `camera` flies there whenever it changes, and [`<FitBounds>`](/docs/layers/fit-bounds) frames places. Reach for the engine for one-off moves in response to an event.
+
+## With a Ref
+
+```tsx twoslash
+'use client';
+import { useRef } from 'react';
+import { DitherMap, type DitherMapInstance } from 'dither-maps/react';
+
+export function MapWithToolbar() {
+  const map = useRef<DitherMapInstance>(null);
+  return (
+    <>
+      <DitherMap ref={map} interactive style={{ height: 400 }} />
+      <button onClick={() => map.current?.flyTo({ zoom: 4, centerLon: -0.45, centerLat: 51.47 })}>London</button>
+      <button onClick={() => map.current?.goHome()}>Reset</button>
+    </>
+  );
+}
+```
+
+- `map.current` is `null` on the first render: the engine is made in an effect, after the canvas is on the page. Read it in event handlers, not while rendering.
+- The engine is made again when `renderer`, `minZoom`, `maxZoom`, `reducedMotion`, `detail` or `maxDpr` change. The ref always points at the current one, so don't copy it into state.
+
+## With useMap()
+
+`useMap()` returns the engine, or `null` before it exists and during server rendering. Put work that needs it in an effect that depends on it, so it runs again for a new engine:
+
+```tsx twoslash
+'use client';
+import { useEffect, useState } from 'react';
+import type { Camera } from 'dither-maps';
+import { DitherMap, useMap } from 'dither-maps/react';
+
+function CameraReadout() {
+  const map = useMap();
+  const [camera, setCamera] = useState<Camera | null>(null);
+
+  useEffect(() => {
+    if (!map) return;
+    setCamera({ ...map.camera });
+    return map.onCamera((next) => setCamera({ ...next })); // returns its unsubscribe
+  }, [map]);
+
+  if (!camera) return null;
+  return <div style={{ position: 'absolute', top: 8, left: 8 }}>zoom {camera.zoom.toFixed(1)}</div>;
+}
+
+export function Map() {
+  return (
+    <DitherMap interactive style={{ height: 400 }}>
+      <CameraReadout />
+    </DitherMap>
+  );
+}
+```
+
+- HTML children of `<DitherMap>` sit over the canvas, in a box with `position: relative`.
+- Outside a `<DitherMap>`, `useMap()` is always `null`.
+- `onCamera` fires on every frame of a flight. Keep the listener cheap, or throttle what it writes, say to the URL.
+
+## Moving the Camera
+
+A camera is `{ zoom, centerLon, centerLat }`. Zoom 1 fits the world to the box; `minZoom` and `maxZoom` default to 1 and 40.
+
+| Method | What it does |
+| --- | --- |
+| `flyTo(camera, { duration? })` | Eases there, pulling back on long trips. Pass part of a camera to keep the rest. `duration` is in seconds; by default it depends on the distance |
+| `jumpTo(camera)` | Moves at once |
+| `fitBounds(points, { padding?, margin?, maxZoom?, duration? })` | Flies to fit these `[lon, lat]` points. `padding` is space your UI covers, `margin` the room around them |
+| `goHome({ duration? })` | Flies back to the `home` view |
+| `panBy(dx, dy)` | Moves the map by CSS pixels, as a drag does |
+| `zoomAt(x, y, factor)` | Zooms about a point in CSS pixels, keeping the place under it still, as the wheel does |
+
+Under reduced motion, flights jump. A drag or a new flight cancels the one in progress.
+
+## Reading the Map
+
+| Member | What it gives |
+| --- | --- |
+| `camera`, `home` | The current camera and the resting one |
+| `onCamera(listener)` | Calls `listener` whenever the camera changes. Returns an unsubscribe |
+| `project(lon, lat)` | CSS pixels in the map's box, `null` before it has a size |
+| `unproject(x, y)` | `[lon, lat]` under a point in CSS pixels, `null` before the map has a size |
+| `rendererKind` | `"gpu"` or `"cpu"` |
+| `layers` | The layers, in draw order |
+
+`project` and `unproject` use the last frame drawn. To keep something on a place while the camera moves, draw it in a [layer](/docs/writing-layers), which is handed the current frame's layout.
+
+## Clicks and Hovers
+
+The other direction, from the map to your code, is props rather than the engine:
+
+```tsx twoslash
+'use client';
+import { useRef } from 'react';
+import { DitherMap, Pins, type DitherMapInstance } from 'dither-maps/react';
+
+const pins = [{ id: 'LHR', lon: -0.45, lat: 51.47 }];
+
+export function ClickToZoom() {
+  const map = useRef<DitherMapInstance>(null);
+  return (
+    <DitherMap
+      ref={map}
+      style={{ height: 400 }}
+      onClick={(hit, at) => {
+        // `hit` is what was under the pointer (a layer and an id), `at` the place
+        if (at) map.current?.flyTo({ centerLon: at[0], centerLat: at[1], zoom: 4 });
+      }}
+    >
+      <Pins pins={pins} onClick={(id) => console.log('pin', id)} />
+    </DitherMap>
+  );
+}
+```
+
+Each layer component takes its own `onHover(id)` and `onClick(id, at)` too.
+
+## Changing the Look
+
+The engine also has `setStyle`, `setBackground`, `setHome` and `setFrozen`. In React, use the `mapStyle`, `background` and `home` props instead: the map applies them whenever they change, and would undo a change made through the engine.
+
+After changing something a layer draws from outside React, call `map.invalidate()` to ask for a frame. The map draws only when something changes.
