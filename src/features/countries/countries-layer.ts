@@ -19,6 +19,8 @@ export type BorderOptions = {
 	alpha?: number;
 	/** CSS pixels, for `"line"` (default 1) */
 	width?: number;
+	/** outline the coasts too, so every country is closed (default true); false for only the lines between countries */
+	coastlines?: boolean;
 };
 
 export type CountriesOptions = {
@@ -35,7 +37,7 @@ export type CountriesOptions = {
 	pickable?: boolean;
 	/** load the finer outlines once zoomed in (default true) */
 	detail?: boolean;
-	/** draw the borders between countries (not coastlines), over any highlights. Default off. */
+	/** outline every country, coasts included (or with `coastlines: false` only the lines between them), over any highlights. Default off. */
 	borders?: boolean | BorderOptions;
 };
 
@@ -134,16 +136,17 @@ export class CountriesLayer implements MapLayer {
 
 		if (borders) {
 			const color = borders.color ?? this.opts.color ?? style.landColor;
+			const coast = borders.coastlines !== false;
 			ctx.globalAlpha = Math.min(1, borders.alpha ?? style.landAlpha * 2);
 			if (borders.style === "line") {
 				ctx.strokeStyle = color;
 				ctx.lineWidth = (borders.width ?? 1) * layout.dpr;
 				ctx.lineJoin = "round";
 				ctx.beginPath();
-				path(countryBorders(detailed));
+				path(countryBorders(detailed, coast));
 				ctx.stroke();
 			} else {
-				ctx.drawImage(this.rasterBorders(state, borders.style ?? "dotted", color, detailed), 0, 0);
+				ctx.drawImage(this.rasterBorders(state, borders.style ?? "dotted", color, detailed, coast), 0, 0);
 			}
 		}
 		ctx.globalAlpha = 1;
@@ -160,8 +163,8 @@ export class CountriesLayer implements MapLayer {
 	 * mostly covered, then (dotted) thinned so no two lit cells touch. Cells are `cell` device pixels from the canvas
 	 * origin, the same grid as the land's dots.
 	 */
-	private rasterBorders({ layout, cell }: FrameState, style: "dotted" | "pixels", color: string, detailed: boolean) {
-		const key = [style, color, cell, detailed].join("|");
+	private rasterBorders({ layout, cell }: FrameState, style: "dotted" | "pixels", color: string, detailed: boolean, coast: boolean) {
+		const key = [style, color, cell, detailed, coast].join("|");
 		const cached = this.borderRaster;
 		if (cached && cached.layout === layout && cached.key === key) return cached.canvas;
 
@@ -174,7 +177,7 @@ export class CountriesLayer implements MapLayer {
 		m.strokeStyle = "#000";
 		m.lineWidth = 1;
 		m.beginPath();
-		geoPath(layoutProjection(layout, cell), m)(countryBorders(detailed));
+		geoPath(layoutProjection(layout, cell), m)(countryBorders(detailed, coast));
 		m.stroke();
 		const coverage = m.getImageData(0, 0, cols, rows).data;
 

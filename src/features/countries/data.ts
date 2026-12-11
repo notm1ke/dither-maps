@@ -64,19 +64,21 @@ export const loadCountryDetail = (): Promise<void> =>
 
 export const hasCountryDetail = () => fine !== null;
 
-/** The lines between countries: only arcs two countries share, so no coastlines, and each border once. */
-const bordersOf = (topology: unknown): MultiLineString => {
+/** Outline arcs, each once: only those two countries share (land borders), or every arc (coastlines too). */
+const meshOf = (topology: unknown, coast: boolean): MultiLineString => {
 	const t = topology as Topology<{ countries: GeometryCollection }>;
-	return mesh(t, t.objects.countries, (a, b) => a !== b);
+	return coast ? mesh(t, t.objects.countries) : mesh(t, t.objects.countries, (a, b) => a !== b);
 };
 
-let coarseBorders: MultiLineString | null = null;
-let fineBorders: MultiLineString | null = null;
+const meshes = new Map<string, MultiLineString>();
 
-/** Every land border, from the finer outlines once they're loaded and asked for. */
-export const countryBorders = (detailed = false): MultiLineString => {
-	if (detailed && fineTopology) return (fineBorders ??= bordersOf(fineTopology));
-	return (coarseBorders ??= bordersOf(countries110));
+/** Every land border, and the coastlines with `coast`, from the finer outlines once they're loaded and asked for. */
+export const countryBorders = (detailed = false, coast = false): MultiLineString => {
+	const fine = detailed && fineTopology !== null;
+	const key = `${fine}|${coast}`;
+	let lines = meshes.get(key);
+	if (!lines) meshes.set(key, (lines = meshOf(fine ? fineTopology : countries110, coast)));
+	return lines;
 };
 
 export const countryShape = (name: string, detailed = false): CountryShape | undefined => {
