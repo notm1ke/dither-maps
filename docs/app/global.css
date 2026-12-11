@@ -7,6 +7,7 @@
 
 /* the lavender of the hero preset's land */
 @theme {
+  --font-pixel: var(--font-geist-pixel-square);
   --color-fd-primary: hsl(254, 55%, 50%);
 }
 
