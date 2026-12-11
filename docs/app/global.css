@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
+/* the preset covers the default, notebook and flux layouts; the docs pages use the spacious one */
+@import 'fumadocs-ui/css/generated/spacious.css';
 @import '@fumadocs/story/css/preset.css';
 @import 'fumadocs-twoslash/twoslash.css';
 @import '../styles/theme.css';
