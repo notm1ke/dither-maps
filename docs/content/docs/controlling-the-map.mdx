@@ -142,3 +142,66 @@ Each layer component takes its own `onHover(id)` and `onClick(id, at)` too.
 The engine also has `setStyle`, `setBackground`, `setHome` and `setFrozen`. In React, use the `mapStyle`, `background` and `home` props instead: the map applies them whenever they change, and would undo a change made through the engine.
 
 After changing something a layer draws from outside React, call `map.invalidate()` to ask for a frame. The map draws only when something changes.
+
+## API Reference
+
+Everything on `DitherMapInstance`, the engine a ref or `useMap()` gives you. Points are CSS pixels in the map's box; places are `[lon, lat]`.
+
+### Camera
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `flyTo(camera, { duration? })` | `void` | Eases to a camera, pulling back on long trips. Pass part of a camera to keep the rest. `duration` in seconds |
+| `jumpTo(camera)` | `void` | Moves at once |
+| `fitBounds(points, { padding?, margin?, maxZoom?, duration? })` | `void` | Flies to fit `[lon, lat]` points. `padding` is space your UI covers (`{ top, right, bottom, left }`), `margin` the room around them |
+| `goHome({ duration? })` | `void` | Flies back to the home view |
+| `panBy(dx, dy)` | `void` | Moves the map by CSS pixels, as a drag does. Cancels a flight |
+| `zoomAt(x, y, factor)` | `void` | Zooms by `factor` about a point, keeping the place under it still, as the wheel does |
+| `setHome(home, move?)` | `void` | Changes the resting view. `move` flies there too; by default only if the camera is at the old home. In React, use the `home` prop |
+
+### Reading
+
+| Member | Type | What it gives |
+| --- | --- | --- |
+| `camera` | `Camera` | The current camera: `{ zoom, centerLon, centerLat }` |
+| `home` | `Camera` | The resting view |
+| `onCamera(listener)` | `() => void` | Calls `listener(camera)` each time the camera changes, every frame of a flight. Returns an unsubscribe |
+| `project(lon, lat)` | `[x, y] \| null` | A place to a point. `null` before the map has a size |
+| `unproject(x, y)` | `[lon, lat] \| null` | The place under a point. `null` before the map has a size |
+| `hitTest(x, y)` | `{ layer, id } \| null` | The topmost layer item under a point |
+| `style` | `DitherStyle` | The style in use, with the preset filled in |
+| `layers` | `MapLayer[]` | The layers, in draw order |
+| `rendererKind` | `"gpu" \| "cpu"` | Which renderer is drawing the land |
+| `isFrozen` | `boolean` | Whether animation is off (reduced motion) |
+| `homeScale` | `number` | Pixels per radian of the home view, for layers that scale with zoom |
+| `currentLayout` | `Layout \| null` | The last frame's projection, for layers |
+| `clock` | `number` | Seconds the map has been animating |
+| `canvas` | `HTMLCanvasElement` | The canvas it draws into |
+
+### Look
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `setStyle(style)` | `void` | A preset name or overrides on the quiet preset. In React, use the `mapStyle` prop |
+| `setBackground(color \| null)` | `void` | The fill under the land; `null` for transparent. In React, use the `background` prop |
+| `setFrozen(frozen)` | `void` | Stops or restarts animation; a flight in progress lands at once. In React, use `reducedMotion` |
+
+### Layers and Frames
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `addLayer(layer, index?)` | `void` | Adds a [layer](/docs/writing-layers), on top by default |
+| `removeLayer(layer)` | `void` | Takes a layer off |
+| `setLayers(layers)` | `void` | Replaces the whole list, in draw order |
+| `invalidate()` | `void` | Asks for a frame. Call it after changing something a layer draws |
+| `refresh()` | `void` | Shades the land again on the next frame, even if nothing seems to have changed |
+| `render(dt?)` | `boolean` | Advances `dt` seconds and draws now. Returns whether anything is still moving. The map schedules its own frames, so you rarely need it |
+
+### Lifecycle
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `resize(width, height, dpr?)` | `void` | Sets the size in CSS pixels and draws straight away |
+| `destroy()` | `void` | Stops drawing, removes its listeners and observers, and detaches the layers |
+
+In React, `<DitherMap>` handles the layer list, the size and `destroy()`: use layer components instead of `addLayer`, and leave the rest to it. Without React, see [Without React](/docs/without-react).
