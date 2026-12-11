@@ -17,14 +17,22 @@ dither-maps/static   SVG paths / documents for OG images (works in plain Node)
 
 ## Install (local)
 
-Nothing is published. Depend on the folder:
+Nothing is published. Pack a tarball here and depend on it:
+
+```sh
+cd ../dither-maps && bun install && bun run pack      # builds and writes dither-maps.tgz
+```
 
 ```jsonc
 // package.json of the app
-"dependencies": { "dither-maps": "file:../dither-maps" }
+"dependencies": { "dither-maps": "file:../dither-maps/dither-maps.tgz" }
 ```
 
-Run `bun install && bun run build` here first. `dist/` is what gets imported. The only runtime dependencies are `d3-geo` and `topojson-client`. The world-atlas outlines are bundled in: the 1:110m outlines inline, and the 1:50m ones as lazy chunks loaded only when you zoom in.
+After a change here, run `bun run pack` again, then `bun install --force` (or bump the version) in the app.
+
+Don't depend on the folder itself (`file:../dither-maps`). Next's Turbopack refuses the symlink because it leads outside the app, and the folder brings its own dev copy of React, which gives two Reacts.
+
+The only runtime dependencies are `d3-geo` and `topojson-client`. The world-atlas outlines are bundled in: the 1:110m outlines inline, and the 1:50m ones as lazy chunks (about 0.5 MB each) loaded only once the map zooms in.
 
 ## Recipes
 

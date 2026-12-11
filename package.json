@@ -28,7 +28,8 @@
     "test": "bun test",
     "demo": "vite demo",
     "prepare": "bun run build",
-    "shoot": "bun scripts/shoot.ts"
+    "shoot": "bun scripts/shoot.ts",
+    "pack": "bun run build && bun pm pack --filename dither-maps.tgz"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",
