@@ -14,6 +14,7 @@ export type {
   ScrimProps,
 } from 'dither-maps/react';
 export type { DitherStyle, FrameState, MapLayer } from 'dither-maps';
+export type { BorderOptions } from 'dither-maps/features';
 
 // the engine (a ref or useMap() gives it), split into the API reference's tables
 import type { DitherMapInstance } from 'dither-maps/react';

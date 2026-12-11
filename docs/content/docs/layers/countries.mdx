@@ -48,6 +48,34 @@ export function ClickToZoom() {
 
 Finer outlines load once the map is zoomed in, about 1 MB. Set `detail={false}` to never load them.
 
+## Borders
+
+`borders` outlines every country in the land's own dither. It's off by default:
+
+```tsx twoslash
+'use client';
+import { Countries, DitherMap } from 'dither-maps/react';
+
+export function Outlined() {
+  return (
+    <DitherMap style={{ height: 400 }}>
+      <Countries borders />
+    </DitherMap>
+  );
+}
+```
+
+Pass options instead of `true` to change the look: `borders={{ style: 'line', width: 1.5, alpha: 0.6 }}`.
+
+- `style` is `"dotted"` (every other dither pixel along the line), `"pixels"` (every one, a solid stepped line) or `"line"` (a smooth stroke `width` CSS pixels wide).
+- Coastlines are included, so each country is a closed shape. `coastlines: false` draws only the lines between countries.
+- Borders draw over any highlights, in the layer's `color` or else the land's, at twice the land's opacity.
+- Zoomed in, they switch to the finer outlines along with the highlights. Each border is drawn once, not once per country.
+
+Try them in the example at the top of the page with the `borders` control.
+
+<auto-type-table path="../types.ts" name="BorderOptions" />
+
 ## Props
 
 <auto-type-table path="../types.ts" name="CountriesProps" />
