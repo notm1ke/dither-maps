@@ -1,6 +1,6 @@
 import type { Airports, Route } from 'dither-maps/features';
 
-// the airports and routes the examples fly, in a plain module so server code (the OG image) can read them too
+// the airports and routes the examples fly, in a plain module so server code can read them too
 export const AIRPORTS = {
   SFO: [-122.38, 37.62], LAX: [-118.41, 33.94], JFK: [-73.78, 40.64], BOS: [-71.01, 42.36], ORD: [-87.9, 41.98],
   DEN: [-104.67, 39.86], YYZ: [-79.63, 43.68], CUN: [-86.88, 21.04], NRT: [140.39, 35.77], IST: [28.81, 40.98],
