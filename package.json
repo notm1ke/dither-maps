@@ -1,0 +1,62 @@
+{
+  "name": "dither-maps",
+  "version": "0.1.0",
+  "description": "Dithered world maps on canvas: WebGL ordered-dither land, great-circle arcs, pins, planes, country highlights, and static SVG for OG images.",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./static": {
+      "types": "./dist/static.d.ts",
+      "import": "./dist/static.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown && bun scripts/use-client.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "demo": "vite demo",
+    "prepare": "bun run build",
+    "shoot": "bun scripts/shoot.ts"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.2",
+    "topojson-client": "^3.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/d3-geo": "^3.1.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "world-atlas": "2"
+  }
+}
