@@ -3,3 +3,4 @@ dist
 demo/dist
 *.png
 *.tgz
+.DS_Store

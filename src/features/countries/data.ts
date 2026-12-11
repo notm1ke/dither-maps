@@ -3,7 +3,7 @@ import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import countries110 from "world-atlas/countries-110m.json";
-import { wrap180, type LonLat } from "./geo";
+import { wrap180, type LonLat } from "../../geo";
 
 export type CountryShape = Feature<Polygon | MultiPolygon, { name?: string }>;
 

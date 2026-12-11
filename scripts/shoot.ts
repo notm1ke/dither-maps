@@ -12,7 +12,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
 await page.goto(url);
-await page.waitForFunction(() => Object.keys(window.maps ?? {}).length >= 4);
+await page.waitForFunction(() => Object.keys(window.maps ?? {}).length >= 6);
 await page.waitForTimeout(2500);
 
 const report = await page.evaluate(() =>
@@ -69,6 +69,12 @@ await page.waitForTimeout(400);
 console.log("route camera after drag+zoom", JSON.stringify(await page.evaluate(() => window.maps.route.camera)));
 await route.screenshot({ path: `${out}/route-zoomed.png` });
 
+for (const id of ["light", "retro"]) {
+	await page.getByTestId(id).scrollIntoViewIfNeeded();
+	// maps pause while out of view: let anything that was waiting (an arc drawing in) finish
+	await page.waitForTimeout(1500);
+	await page.getByTestId(id).screenshot({ path: `${out}/${id}.png` });
+}
 await page.getByTestId("static").screenshot({ path: `${out}/static.png` });
 console.log("errors:", errors);
 await browser.close();

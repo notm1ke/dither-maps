@@ -13,7 +13,11 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    "paths": {
+      "dither-maps": ["./src/index.ts"],
+      "dither-maps/*": ["./src/*", "./src/*/index.ts"]
+    }
   },
-  "include": ["src", "test", "demo/src", "scripts", "tsdown.config.ts"]
+  "include": ["src", "test", "demo/src", "scripts", "tsdown.config.ts", "vitest.config.ts"]
 }

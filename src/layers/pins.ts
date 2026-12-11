@@ -14,8 +14,6 @@ export type Pin = {
 	alpha?: number;
 	/** when labels collide the lower number wins (default 0) */
 	priority?: number;
-	/** a ring pulses out of it continuously: a "you are here" marker */
-	beacon?: boolean;
 	/** its color, in place of the layer's ink */
 	color?: string;
 };
@@ -29,8 +27,6 @@ export type PinsOptions = {
 	font?: string;
 	/** seconds a `pulse` lasts */
 	pulseSeconds?: number;
-	/** seconds per beacon ring */
-	beaconSeconds?: number;
 	/** how close (CSS pixels) a point has to be to a pin to hit it */
 	hitTolerance?: number;
 	labels?: boolean;
@@ -38,7 +34,7 @@ export type PinsOptions = {
 
 type Placed = { pin: Pin; x: number; y: number; size: number; alpha: number };
 
-/** Square pins with labels that skip any that would collide, a one-off pulse (`pulse(id)`) and an always-on beacon. */
+/** Square pins with labels that skip any that would collide, and a one-off pulse (`pulse(id)`). For a "you are here" marker see the beacons feature. */
 export class PinsLayer implements MapLayer {
 	readonly id: string;
 	private map: DitherMap | null = null;
@@ -54,7 +50,6 @@ export class PinsLayer implements MapLayer {
 			halo: "#000000",
 			font: "500 11px ui-monospace, SFMono-Regular, Menlo, monospace",
 			pulseSeconds: 1.6,
-			beaconSeconds: 2.2,
 			hitTolerance: 6,
 			labels: true,
 			...opts,
@@ -96,7 +91,7 @@ export class PinsLayer implements MapLayer {
 		for (const [id, at] of this.pulses) {
 			if (state.time - at > this.opts.pulseSeconds) this.pulses.delete(id);
 		}
-		return this.pulses.size > 0 || this.pins.some((p) => p.beacon);
+		return this.pulses.size > 0;
 	}
 
 	private place(state: FrameState): Placed[] {
@@ -126,15 +121,6 @@ export class PinsLayer implements MapLayer {
 				const ring = p.size + (1 - glow) * 18;
 				ctx.strokeStyle = color;
 				ctx.globalAlpha = glow * 0.6 * p.alpha;
-				ctx.lineWidth = 1;
-				ctx.strokeRect(Math.round(p.x - ring / 2) + 0.5, Math.round(p.y - ring / 2) + 0.5, ring, ring);
-			}
-
-			if (p.pin.beacon) {
-				const phase = state.frozen ? 0.35 : (state.time % opts.beaconSeconds) / opts.beaconSeconds;
-				const ring = p.size + 3 + phase * 30;
-				ctx.strokeStyle = color;
-				ctx.globalAlpha = (1 - phase) * 0.7 * p.alpha;
 				ctx.lineWidth = 1;
 				ctx.strokeRect(Math.round(p.x - ring / 2) + 0.5, Math.round(p.y - ring / 2) + 0.5, ring, ring);
 			}

@@ -131,3 +131,12 @@ export const cameraToFit = (
 	const cy = (minY + maxY) / 2 + (top - bottom) / 2 / scale;
 	return { zoom, centerLon: wrap180(cx / RAD), centerLat: latFromMercator(cy) };
 };
+
+/** Distance from a point to a line segment, in the same units. */
+export const distanceToSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+	const dx = bx - ax;
+	const dy = by - ay;
+	const lengthSquared = dx * dx + dy * dy;
+	const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
+	return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+};

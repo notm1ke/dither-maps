@@ -1,6 +1,5 @@
-import type { DitherMap, FrameState, MapLayer } from "../engine";
-import { forEachWorldCopy, greatCircle, type Layout, type LonLat } from "../geo";
-import { distanceToSegment } from "./arcs";
+import type { DitherMap, FrameState, MapLayer } from "../../engine";
+import { distanceToSegment, forEachWorldCopy, greatCircle, type Layout, type LonLat } from "../../geo";
 import { PixelSprites, PLANE_SPRITE } from "./sprites";
 
 export type Airports = Record<string, LonLat | { lon: number; lat: number }>;

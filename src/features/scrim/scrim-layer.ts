@@ -1,6 +1,6 @@
-import { hexToRgb } from "../color";
-import type { DitherMap, FrameState, MapLayer } from "../engine";
-import type { Layout } from "../geo";
+import { hexToRgb } from "../../color";
+import type { DitherMap, FrameState, MapLayer } from "../../engine";
+import type { Layout } from "../../geo";
 
 export type Rect = { x: number; y: number; width: number; height: number };
 

@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { CountriesLayer, countryFocus, type Arc, type DitherMap } from "dither-maps";
+import type { Arc, DitherMap } from "dither-maps";
+import { BeaconsLayer, CountriesLayer, countryFocus } from "dither-maps/features";
 import { DitherMapView, FlightsMap, RouteMap, type RoutePin } from "dither-maps/react";
 import { renderStaticSvg } from "dither-maps/static";
+import { RangeRingsLayer } from "../../test/fixtures/range-rings-layer";
 import { AIRPORTS, ROUTES } from "./data";
 
 declare global {
@@ -68,8 +70,11 @@ const Route = () => {
 
 const Countries = ({ renderer }: { renderer: "gpu" | "cpu" }) => {
 	const [layer] = useState(() => new CountriesLayer());
+	const [beacons] = useState(() => new BeaconsLayer([{ id: "zrh", lon: 8.55, lat: 47.46, label: "you are here" }]));
+	// a layer written outside the library: the add-ons skill's worked example
+	const [rings] = useState(() => new RangeRingsLayer([{ id: "zrh-1500", center: [8.55, 47.46], km: 1500 }], { color: "#f3eeff" }));
 	const [name, setName] = useState<string | null>(null);
-	const layers = useMemo(() => [layer], [layer]);
+	const layers = useMemo(() => [layer, rings, beacons], [layer, rings, beacons]);
 	return (
 		<div className="card" data-testid={`countries-${renderer}`}>
 			<div className="tag">
@@ -129,6 +134,34 @@ const App = () => (
 			<div className="grid">
 				<Countries renderer="gpu" />
 				<Countries renderer="cpu" />
+			</div>
+		</section>
+		<section>
+			<h2>Recipes from the customize skill</h2>
+			<div className="grid">
+				<div className="card" data-testid="light" style={{ background: "#f6f5f1" }}>
+					<div className="tag" style={{ color: "#6b6860" }}>light page</div>
+					<RouteMap
+						ref={keep("light")}
+						pins={[
+							{ id: "SFO", label: "SFO", lon: -122.38, lat: 37.62, role: "origin" },
+							{ id: "NRT", label: "NRT", lon: 140.39, lat: 35.77, role: "destination" },
+						]}
+						arcs={[{ id: "SFO-NRT", from: ll("SFO"), to: ll("NRT") }]}
+						colors={{ land: "#4a5d86", ink: "#1d2333", halo: "#f6f5f1" }}
+						mapStyle={{ landAlpha: 0.38, landDensity: 0.5, pixelSize: 2 }}
+						style={{ height: "100%" }}
+					/>
+				</div>
+				<div className="card" data-testid="retro" style={{ background: "#10140f" }}>
+					<div className="tag">chunky retro</div>
+					<DitherMapView
+						ref={keep("retro")}
+						mapStyle={{ landColor: "#7dff9b", landAlpha: 0.7, landDensity: 0.6, oceanDensity: 0, pixelSize: 4, bayer: 4, blur: 1, noiseAmount: 0.35, noiseSpeed: 0.2 }}
+						home={{ zoom: 1.2, centerLon: -40, centerLat: 30 }}
+						style={{ height: "100%" }}
+					/>
+				</div>
 			</div>
 		</section>
 		<section>

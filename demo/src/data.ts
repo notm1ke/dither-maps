@@ -1,4 +1,4 @@
-import type { Airports, Route } from "dither-maps";
+import type { Airports, Route } from "dither-maps/features";
 
 export const AIRPORTS: Airports = {
 	SFO: [-122.38, 37.62], LAX: [-118.41, 33.94], JFK: [-73.78, 40.64], BOS: [-71.01, 42.36], ORD: [-87.9, 41.98],

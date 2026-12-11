@@ -1,244 +1,156 @@
 # dither-maps
 
-Dithered world maps on a canvas, extracted from m1ke.co (the flight-map hero) and skyfares (the route map).
+![version badge](https://img.shields.io/badge/version-0.1.0-8a7be0)
 
-- Land is an ordered (Bayer) dither with soft coasts and patchy, optionally drifting noise. It is drawn by a WebGL2 shader, and a CPU fallback draws the same pixels.
-- Layers go over the land: great-circle arcs, pins with labels, pixel planes flying routes, country highlights, and a text scrim.
-- The camera flies between views (with a zoom-out dip), fits bounds, and supports drag/wheel with hit testing.
-- A static SVG renderer with no DOM handles OG images.
+dither-maps is a TypeScript library for drawing dithered world maps on a canvas.
 
-The map draws only while something moves and pauses when scrolled out of view. Every map on a page shares one WebGL context.
+- The land is an ordered (Bayer) dither with soft coasts and patchy noise that can drift. A WebGL2 shader draws it, and a CPU fallback draws the same pixels.
+- **Layers** draw over the land: great-circle arcs, and pins with labels.
+- **Features** are add-ons on top of that: planes flying routes, country highlights, "you are here" beacons, and a scrim behind text.
+- The camera flies, fits bounds, pans and zooms.
+- A DOM-free renderer produces SVG for Open Graph images.
 
-```
-dither-maps          core: DitherMap, layers, geo helpers, dither renderers (no framework)
-dither-maps/react    <DitherMapView>, <RouteMap>, <FlightsMap>   ("use client")
-dither-maps/static   SVG paths / documents for OG images (works in plain Node)
-```
+The library was extracted from the maps on m1ke.co and skyfares, and reproduces both looks.
 
-## Install (local)
+## Installation
 
-Nothing is published. Pack a tarball here and depend on it:
+Nothing is published yet. Pack a tarball and depend on it:
 
-```sh
-cd ../dither-maps && bun install && bun run pack      # builds and writes dither-maps.tgz
+```bash
+cd dither-maps && bun install && bun run pack    # writes dither-maps.tgz
 ```
 
 ```jsonc
-// package.json of the app
+// your app's package.json
 "dependencies": { "dither-maps": "file:../dither-maps/dither-maps.tgz" }
 ```
 
-After a change here, run `bun run pack` again, then `bun install --force` (or bump the version) in the app.
+After changing the library, run `bun run pack` again, then `bun install --force` in the app.
 
-Don't depend on the folder itself (`file:../dither-maps`). Next's Turbopack refuses the symlink because it leads outside the app, and the folder brings its own dev copy of React, which gives two Reacts.
-
-The only runtime dependencies are `d3-geo` and `topojson-client`. The world-atlas outlines are bundled in: the 1:110m outlines inline, and the 1:50m ones as lazy chunks (about 0.5 MB each) loaded only once the map zooms in.
-
-## Recipes
-
-### A route map (skyfares)
+## Usage
 
 ```tsx
-import { RouteMap } from "dither-maps/react";
+import { DitherMap, ArcsLayer, PinsLayer, attachInteraction } from 'dither-maps';
+import { BeaconsLayer, CountriesLayer, countryFocus } from 'dither-maps/features';
+import { DitherMapView, FlightsMap, RouteMap } from 'dither-maps/react';
+import { renderStaticSvg } from 'dither-maps/static';
 
+// A route map (skyfares). It flies to fit the arcs, which draw in once it lands.
 <RouteMap
-  pins={[
-    { id: "JFK", label: "JFK", lon: -73.78, lat: 40.64, role: "origin", arcs: ["JFK-IST"] },
-    { id: "IST", label: "IST", lon: 28.81, lat: 40.98, role: "stop", arcs: ["JFK-IST", "IST-SIN"] },
-    { id: "SIN", label: "SIN", lon: 103.99, lat: 1.36, role: "destination", arcs: ["IST-SIN"] },
-  ]}
-  arcs={[
-    { id: "JFK-IST", from: [-73.78, 40.64], to: [28.81, 40.98] },
-    { id: "IST-SIN", from: [28.81, 40.98], to: [103.99, 1.36] },
-  ]}
-  colors={{ land: dark ? "#86a8ec" : "#6d92d6", ink: "#eef3ff" /* halo: page bg, read from <body> if omitted */ }}
-  highlight={hovered ? [hovered] : null}
-  onHoverArc={setHovered}
-  onClickArc={select}
-  focus={selectedLegIds}             // frame just these arcs
-  padding={{ left: 380 }}            // a floating sidebar covers this much; framing avoids it
-  interactive                        // drag + wheel
-  className="h-[480px]"
+    pins={[
+        { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64, role: 'origin' },
+        { id: 'LHR', label: 'LHR', lon: -0.45, lat: 51.47, role: 'destination' },
+    ]}
+    arcs={[{ id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] }]}
+    colors={{ land: '#86a8ec', ink: '#eef3ff', halo: '#0b0b0f' }}
+    highlight={hovered ? [hovered] : null}
+    onHoverArc={setHovered}
+    interactive               // drag to pan, wheel to zoom
+    padding={{ left: 380 }}   // a sidebar covers this much; framing avoids it
+    style={{ height: 480 }}
 />
-```
 
-Behavior carried over from skyfares:
-- One pin leaves the camera alone. A route makes it fly to fit, and the arcs draw in once it lands. Removing the route flies back home.
-- Origin pins are solid squares and destinations are outlines. Stops are smaller and dim unless one of their arcs is highlighted.
-- When labels collide, they are ranked: ends first, then busier stops.
-
-### A hero background with planes (m1ke.co)
-
-```tsx
-import { FlightsMap } from "dither-maps/react";
-
+// A hero background with pixel planes flying your routes (m1ke.co)
 <FlightsMap
-  airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], NRT: [140.39, 35.77] }}  // [lon, lat] or {lon, lat}
-  routes={[{ from: "SFO", to: "JFK", count: 8 }, { from: "NRT", to: "SFO", count: 2 }]}
-  flights={{ planeCount: 6, planeColor: "#f3eeff", routeColor: "#b19eef" }}
-  scrim="[data-map-scrim]"   // darken the map behind these elements (default)
-  className="absolute inset-x-0 top-0 h-[100lvh]"
+    airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], NRT: [140.39, 35.77] }}
+    routes={[{ from: 'SFO', to: 'JFK', count: 8 }, { from: 'NRT', to: 'SFO' }]}
+    scrim="[data-map-scrim]"  // darkens the map behind these elements
+    style={{ position: 'absolute', inset: 0 }}
 />
-<h1 data-map-scrim>…</h1>
-```
 
-Defaults reproduce m1ke.co:
-- the `hero` preset on black
-- North America as the home view on a portrait screen (`heroHome`)
-- six planes with trails
-- airports that pulse when a plane leaves or lands
-- planes frozen mid-flight under `prefers-reduced-motion`
-
-The component takes no pointer events.
-
-### Anything else: compose layers
-
-```tsx
-import { ArcsLayer, CountriesLayer, PinsLayer, countryFocus } from "dither-maps";
-import { DitherMapView } from "dither-maps/react";
-
+// Your own composition: any layers and features, in draw order
 const countries = useMemo(() => new CountriesLayer(), []);
-const layers = useMemo(() => [countries], [countries]);   // keep stable
+const beacons = useMemo(() => new BeaconsLayer([{ id: 'home', lon: 8.55, lat: 47.46, label: 'you are here' }]), []);
+const layers = useMemo(() => [countries, beacons], [countries, beacons]);   // keep the array stable
 
 <DitherMapView
-  ref={mapRef}                                  // the DitherMap
-  mapStyle={{ landColor: "#c9b8ff", pixelSize: 2 }}   // or "quiet" | "hero"
-  home={{ zoom: 1.6, centerLon: 12, centerLat: 48 }}
-  layers={layers}
-  interactive
-  onHover={(hit) => countries.set(hit?.layer === "countries" ? [hit.id] : null)}
-  onClick={(hit) => hit?.layer === "countries" ? mapRef.current.fitBounds(countryFocus(hit.id)!) : mapRef.current.goHome()}
-  style={{ height: 400 }}
+    ref={mapRef}                                       // the DitherMap, for flying the camera
+    mapStyle={{ landColor: '#c9b8ff', pixelSize: 2 }}  // or 'quiet' | 'hero'
+    home={{ zoom: 1.6, centerLon: 12, centerLat: 48 }}
+    layers={layers}
+    interactive
+    onHover={hit => countries.set(hit?.layer === 'countries' ? [hit.id] : null)}
+    onClick={hit => hit?.layer === 'countries' ? mapRef.current.fitBounds(countryFocus(hit.id)!) : mapRef.current.goHome()}
+    style={{ height: 400 }}
 />
-```
 
-Without React, use the same pieces:
-
-```ts
-import { DitherMap, ArcsLayer, PinsLayer, attachInteraction } from "dither-maps";
-
-const map = new DitherMap(canvas, { style: "quiet", layers: [new ArcsLayer(arcs), new PinsLayer(pins)] });
-// sizes itself to canvas.parentElement (give that a size; make the canvas 100% × 100%)
-const detach = attachInteraction(map, { onClick: (hit, at) => … });
+// No React: the same pieces on a canvas (it sizes itself to its parent)
+let map = new DitherMap(canvas, { style: 'quiet', layers: [new ArcsLayer(arcs), new PinsLayer(pins)] });
+let detach = attachInteraction(map, { onClick: (hit, at) => console.log(hit, at) });
 map.fitBounds([[-74, 40.7], [-0.45, 51.47]], { padding: { left: 300 } });
-// later: detach(); map.destroy();
+
+// An Open Graph image, or any static picture, as an SVG string (no DOM, works in Node)
+let svg = renderStaticSvg({ width: 1200, height: 630, background: '#000', arcs: [{ from: [-122.38, 37.62], to: [-71, 42.36] }] });
 ```
 
-### OG image (Next.js)
+## Layers and features
 
-```tsx
-// app/opengraph-image.tsx
-import { ImageResponse } from "next/og";
-import { staticArcPath, staticLandPath, staticLayout, staticPlane } from "dither-maps/static";
+Layers draw in the order given, so later ones are on top. Each one has `set(...)` for its data and `setOptions(...)` for its look. Its `id` names it in hit results (`{ layer, id }`).
 
-export default function Image() {
-  const layout = staticLayout(1200, 630);                // camera defaults to m1ke.co's: { zoom: 1, centerLon: 0, centerLat: 41 }
-  const plane = staticPlane(layout, [-122.38, 37.62], [-71.0, 42.36], 0.5);
-  return new ImageResponse(
-    <div style={{ display: "flex", width: 1200, height: 630, background: "#000" }}>
-      <svg width={1200} height={630} style={{ position: "absolute" }}>
-        <path d={staticLandPath(layout)} fill="#b19eef" fillOpacity={0.55} />
-        <path d={staticArcPath(layout, [-122.38, 37.62], [-71.0, 42.36])} stroke="#b19eef" strokeOpacity={0.25} fill="none" />
-        {plane && <path d={plane.flown} stroke="#b19eef" strokeOpacity={0.7} fill="none" />}
-        {plane && <path d={plane.plane} fill="#f3eeff" />}
-      </svg>
-    </div>,
-  );
-}
-```
-
-`renderStaticSvg({ width, height, arcs, planes, pins, … })` returns a whole SVG string if you just want a file.
-
-## API
-
-### `new DitherMap(canvas, options)`
-
-| option | default | |
+| | import from | what it draws |
 |---|---|---|
-| `style` | `"quiet"` | a preset name or `Partial<DitherStyle>` (merged over quiet) |
-| `home` | `{ zoom: 1, centerLon: 10, centerLat: 30 }` | the resting view and the noise's anchor. Can be `(w, h) => Camera` for a portrait view. |
-| `background` | `null` (transparent) | fill under the land |
-| `renderer` | `"auto"` | `"gpu"` / `"cpu"` |
-| `minZoom` / `maxZoom` | 1 / 40 | zoom 1 fits the world to cover the box |
-| `detail` | `true` | load 1:50m coasts when zoomed in |
-| `reducedMotion` | `"auto"` | frozen: noise and planes stop, flights jump |
-| `container` | canvas's parent | the element it sizes to, with a ResizeObserver; `false` to call `resize(w, h, dpr)` yourself |
-| `maxDpr` | 2 | |
-| `layers` | `[]` | |
+| `ArcsLayer` | `dither-maps` | Great-circle arcs. They draw in after a camera flight, can be highlighted and recolored, and are hit by line distance. `points(ids)` returns their points for `fitBounds`. |
+| `PinsLayer` | `dither-maps` | Square or outline pins. Colliding labels are dropped by priority. `pulse(id)` flashes a ring once. |
+| `FlightsLayer` | `dither-maps/features` | Routes between airports. Pixel planes fly them, weighted by `√count`, with trails. Airports pulse on departure and arrival. Planes freeze mid-flight under reduced motion. |
+| `CountriesLayer` | `dither-maps/features` | Countries lit with a denser dither on the land's own pixel grid. Highlights fade in and out. Hits return the country's name. |
+| `BeaconsLayer` | `dither-maps/features` | "You are here" markers: a pulsing ring and a label. They fade in and out. |
+| `ScrimLayer` | `dither-maps/features` | A soft darkening behind page content so text reads over the map. Put it last. |
 
-- **Camera methods:** `flyTo(camera, { duration })`, `jumpTo`, `fitBounds(lonLats, { padding, margin, maxZoom })`, `goHome`, `panBy(dx, dy)`, `zoomAt(x, y, factor)`, `onCamera(fn)`, `camera`, `home`, `setHome`.
-- **Everything else:** `setStyle`, `setBackground`, `addLayer`, `removeLayer`, `setLayers`, `hitTest(x, y) → { layer, id }`, `project(lon, lat)`, `unproject(x, y)`, `invalidate()`, `refresh()`, `setFrozen`, `rendererKind`, `destroy()`.
+`countryAt(lon, lat)` and `countryFocus(name)` come with the countries feature.
 
-`DitherStyle` fields:
+To write your own, implement `MapLayer`: `draw(ctx, state)`, plus optionally `update`, `hitTest`, `attach` and `detach`. The steps are in [.agents/skills/dither-maps-addons](./.agents/skills/dither-maps-addons/SKILL.md).
 
-| field | meaning |
+## Customizing
+
+`DitherStyle` is one flat object. Start from a preset (`'quiet'` for skyfares, `'hero'` for m1ke.co) and override what you like:
+
+| field | what it does |
 |---|---|
-| `landColor` | color of the land pixels |
-| `landAlpha` | opacity of the land pixels |
-| `landDensity` | how many land pixels are lit |
-| `oceanDensity` | sea speckle |
-| `blur` | coast softness, in dither px |
-| `noiseAmount` | how patchy |
-| `noiseScale` | patch size |
-| `noiseSpeed` | drift; 0 stops it |
-| `pixelSize` | CSS px per dither pixel |
-| `bayer` | 2, 4 or 8 |
+| `landColor`, `landAlpha` | the color and opacity of a lit pixel |
+| `landDensity` | how many land pixels are lit, 0 to 1 |
+| `oceanDensity` | a faint speckle on the sea (0 for none) |
+| `blur` | how soft the coastline is, in dither pixels |
+| `noiseAmount`, `noiseScale` | how patchy the land is, and how big the patches are |
+| `noiseSpeed` | how fast the patches drift (0 holds them still; the map then costs nothing at rest) |
+| `pixelSize` | CSS pixels per dither pixel |
+| `bayer` | 2, 4 or 8: the dither matrix |
 
-Presets: `QUIET_STYLE` (skyfares) and `HERO_STYLE` (m1ke.co).
+Map options:
 
-### Layers
+| option | what it does |
+|---|---|
+| `home` | The resting view, and what the noise is anchored to. Pass a function `(w, h) => camera` to give phones their own view. |
+| `background` | Fill under the land. `null` (default) leaves it transparent. |
+| `minZoom`, `maxZoom` | Zoom limits. 1 fits the world to cover the box. |
+| `renderer` | `'auto'`, `'gpu'` or `'cpu'`. |
+| `detail` | Load the 1:50m coastline when zoomed in. |
+| `reducedMotion` | Follows the OS by default. |
 
-Each layer has `set(…)`, `setOptions(…)`, and an `id` that names it in hit results. They draw in array order.
+Camera methods: `flyTo`, `jumpTo`, `fitBounds`, `goHome`, `panBy`, `zoomAt` and `onCamera`. Recipes for themes, light backgrounds, chunky retro pixels and more are in [.agents/skills/dither-maps-customize](./.agents/skills/dither-maps-customize/SKILL.md).
 
-- **`ArcsLayer(arcs, opts)`**
-  - Arc fields: `{ id, from, to, weight?, color? }`.
-  - Methods: `setHighlight(ids, colors)`, `points(ids?)` (for `fitBounds`).
-  - Arcs draw in after the camera lands. They are hit by line distance.
-- **`PinsLayer(pins, opts)`**
-  - Pin fields: `{ id, lon, lat, label?, shape: "square"|"outline", size, alpha, priority, beacon?, color? }`.
-  - Options: `ink`, `halo`, `font`.
-  - `pulse(id)` flashes a ring once. `beacon: true` pulses forever, as a "you are here" marker.
-- **`FlightsLayer(airports, routes, opts)`**
-  - Planes pick routes weighted by `√count`.
-  - Options:
-    - `planeCount`, `planeSpeed`, `planeScale`, `planeColor`, `trailLength`
-    - `sprite` (rows of `#`/`.`)
-    - `routeColor`, `routeAlpha`, `activeRouteAlpha`
-    - `airports: { color, size } | false`
-    - `pace(plane, i, dt)` sets each plane's speed. Slowing the one under the cursor is the classic use.
-    - `onDepart` and `onArrive` callbacks.
-  - Hits are reported as `airport:KEY` or `route:FROM-TO`.
-- **`CountriesLayer(opts)`**
-  - `set(names | { name: amount })` lights countries. Highlights fade in and out.
-  - The fill uses the land's own dither grid at a higher `density`.
-  - Hits return the world-atlas country name ("United States of America", "Dominican Rep.").
-  - Helpers: `countryAt(lon, lat)`, `countryFocus(name, extraPoints)`.
-- **`ScrimLayer(opts)`**
-  - Methods: `track(selector | elements)` or `setRects(rects)`.
-  - Put it last so it dims everything under the content.
+## Heads up
 
-To write your own layer, implement `MapLayer`:
-- `draw(ctx, state)` draws in CSS px. `state` holds `layout`, `time`, `dt`, `style`, `cell`, `moving` and `frozen`.
-- `update(state)` returns `true` to request another frame.
-- `hitTest(x, y, state)` returns an id or `null`.
-- `attach(map)` stores the map so the layer can call `map.invalidate()` when its data changes.
+- **The map sizes itself to the canvas's parent.** Give that element a height, and make the canvas `width: 100%; height: 100%`. The React components do this for you.
+- **Keep layer arrays stable** (`useMemo`). A new array swaps the layers.
+- **`dither-maps/react` is client-only.** It ships with `"use client"`.
+- **Depend on the tarball, not the folder.** Next's Turbopack refuses a symlink that leads outside the app, and the folder brings a second copy of React.
+- **The Bayer dots stay fixed to the screen while the noise patches move with the world.** That's on purpose. A dot pattern that moves with a drag flips most of its pixels every frame, which is a flicker.
+- **The world-atlas outlines are bundled.** The 1:110m ones are inline. The 1:50m ones are lazy chunks of about 0.5 MB each, loaded only after zooming in. The only runtime dependencies are `d3-geo` and `topojson-client`.
+- **Agents working in an app that depends on dither-maps** can read the skills in `node_modules/dither-maps/.agents/skills`.
 
-`layout.project(lon, lat)` gives CSS pixels. Longitude isn't wrapped. To draw something over the antimeridian, use `forEachWorldCopy(layout, x, margin, draw)` or shift by `layout.worldWidth`.
+## Contributing
 
-## Things that look like bugs but aren't
-
-- **Bayer dots stay fixed to the screen while the noise patches stay fixed to the world.** A 2-cell dot pattern that moves with a drag flips most of its pixels every frame, which reads as flicker. The anchor is the `home` camera.
-- **The noise repeats a whole number of times around the world.** That keeps a seam off the antimeridian.
-- **Each map copies its shaded pixels out of the shared WebGL canvas straight away.** All maps share that one context.
-- **A resize draws synchronously.** A resized canvas is blank until it is next drawn. An unchanged size is never reassigned, because that also clears the canvas.
-- **Land uses an even-odd fill**, so lakes are holes. Antarctica is skipped. Rings over the antimeridian are unwrapped.
-
-## Developing
-
-```sh
-bun test          # geo, dither math, static svg
+```bash
+bun run test        # vitest
 bun run typecheck
 bun run build
-bun run demo      # vite playground at demo/: both presets, GPU vs CPU, countries, static svg
-bun run shoot http://localhost:5173 /tmp/out   # headless screenshots + renderer/pixel checks (with the demo running)
+bun run demo        # a playground at demo/ with both presets, GPU vs CPU, every feature
+bun run shoot http://localhost:5173 ./out   # headless screenshots and renderer checks, with the demo running
+bunx react-doctor@latest . --yes
 ```
+
+New add-ons go in `src/features/<name>/`. See [AGENTS.md](./AGENTS.md).
+
+## License
+
+No license has been chosen yet.

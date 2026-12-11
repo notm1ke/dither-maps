@@ -1,5 +1,5 @@
 import type { DitherMap, FrameState, MapLayer } from "../engine";
-import { greatCircle, type Layout, type LonLat } from "../geo";
+import { distanceToSegment, greatCircle, type Layout, type LonLat } from "../geo";
 
 export type Arc = {
 	id: string;
@@ -187,12 +187,4 @@ const hitArcs = (arcs: Arc[], state: Map<string, ArcState>, layout: Layout, x: n
 		}
 	}
 	return best;
-};
-
-export const distanceToSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
-	const dx = bx - ax;
-	const dy = by - ay;
-	const lengthSquared = dx * dx + dy * dy;
-	const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
-	return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 };

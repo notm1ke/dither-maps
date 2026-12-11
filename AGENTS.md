@@ -1,8 +1,57 @@
-# dither-maps: notes for agents
+# dither-maps
 
-Read README.md first: it has the full API and copy-paste recipes for both looks (skyfares route map, m1ke.co flights hero, OG images).
+A TypeScript library for dithered world maps on a canvas. README.md is the user-facing overview and API. This file covers working on the library itself.
 
-- If an app needs a dithered world map, depend on this package (`"dither-maps": "file:../dither-maps/dither-maps.tgz"`, made with `bun run pack`; not the folder itself). Do not copy its source into the app.
-- The source is in `src/`. `engine.ts` holds the map, camera and frame loop. `dither/` has the GPU (shared WebGL2 context) and CPU renderers, which draw the same pixels. `layers/` holds the overlays, `static.ts` the OG SVG and `react/` the bindings.
-- The "Things that look like bugs but aren't" section of the README lists fixes for real flicker and seam bugs. Keep them.
-- Verify a change with `bun test && bun run typecheck && bun run build`. For anything visual, also run `bun run demo` and `bun run shoot <url> <dir>`, then look at the PNGs.
+## Skills
+
+Read the matching skill before starting. They live in `.agents/skills/`, and `.claude/skills` is a symlink to them.
+
+- `dither-maps-quickstart`: put a map in an app (install, a minimal React or vanilla example, checking it renders).
+- `dither-maps-addons`: write something that draws on top of the map (a `MapLayer`, or a new feature in `src/features/`).
+- `dither-maps-customize`: change how the map looks or behaves (style, presets, themes, camera, layer options).
+
+## Layout
+
+```
+src/
+  engine.ts        DitherMap: canvas, camera (fly/fit/pan/zoom), frame loop, layer list, hit testing
+  geo.ts           Mercator layout, great circles, world copies, cameraToFit (pure, tested)
+  land.ts          land outlines → coverage raster (1:110m bundled, 1:50m lazy)
+  style.ts         DitherStyle and the presets (quiet = skyfares, hero = m1ke.co)
+  dither/          GPU renderer (one shared WebGL2 context) and CPU renderer: the same pixels
+  layers/          core primitives: ArcsLayer, PinsLayer
+  features/<name>/ add-ons: flights, countries, beacons, scrim. Each has an index.ts that is its public API
+  interaction.ts   pointer handling: drag, wheel, hover, click
+  react/           DitherMapView, RouteMap, FlightsMap  (built with "use client")
+  static.ts        SVG output for OG images, no DOM
+test/              vitest
+demo/              vite playground (bun run demo)
+scripts/shoot.ts   headless Chromium screenshots and checks of a running demo
+```
+
+Entry points: `dither-maps` (core), `dither-maps/features`, `dither-maps/react`, `dither-maps/static`.
+
+## Rules
+
+- **Imports only go one way.** Core never imports from `features/`. A feature imports only from core (`../../engine`, `../../geo`, …), never from another feature. `react/` and `static.ts` may import both.
+- **A new add-on is a feature**, in `src/features/<name>/` with `index.ts`, `<name>-layer.ts` and anything else it needs. Export it from `src/features/index.ts` and add a row to the README's table.
+- **Leave the fixes the code comments explain alone**:
+  - noise anchored to the world and Bayer dots anchored to the screen (prevents flicker)
+  - a whole number of noise repeats around the world (no seam at the antimeridian)
+  - never reassigning an unchanged canvas size, and drawing synchronously after a resize
+  - even-odd fill, skipping Antarctica, unwrapping longitudes
+  - copying the shared WebGL buffer out right after shading
+- **No DOM at module top level.** Server code imports this package (`static`, and SSR of the React entry).
+- **No framework coupling in core**: no theme libraries, Tailwind or Next. Colors come in as options or props.
+- **Comments say why.** Name things plainly.
+
+## Checks before calling something done
+
+```bash
+bun run test && bun run typecheck && bun run build
+bunx react-doctor@latest . --yes      # if React code changed; keep it at 100
+```
+
+For anything visual, run `bun run demo` (in the background), then `bun run shoot http://localhost:5173 <dir>`, and look at the PNGs. Passing tests don't show that pixels are right.
+
+To check how an app consumes the package, `bun run pack` and install `dither-maps.tgz` into a throwaway app. Don't install the folder itself.

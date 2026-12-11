@@ -1,11 +1,11 @@
 import { geoPath } from "d3-geo";
-import { hexToRgb } from "../color";
-import { countryAt, countryShape, hasCountryDetail, loadCountryDetail } from "../countries";
-import { layoutProjection } from "../projection";
-import { bayerMatrix } from "../dither/bayer";
-import type { DitherMap, FrameState, MapLayer } from "../engine";
-import type { Layout } from "../geo";
-import { DETAIL_SCALE } from "../land";
+import { hexToRgb } from "../../color";
+import { countryAt, countryShape, hasCountryDetail, loadCountryDetail } from "./data";
+import { layoutProjection } from "../../projection";
+import { bayerMatrix } from "../../dither/bayer";
+import type { DitherMap, FrameState, MapLayer } from "../../engine";
+import type { Layout } from "../../geo";
+import { DETAIL_SCALE } from "../../land";
 
 export type CountriesOptions = {
 	id?: string;

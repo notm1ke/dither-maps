@@ -223,10 +223,11 @@ export class DitherMap {
 	}
 
 	setLayers(layers: MapLayer[]) {
-		for (const layer of this._layers) if (!layers.includes(layer)) layer.detach?.();
-		const before = this._layers;
+		const next = new Set(layers);
+		const before = new Set(this._layers);
+		for (const layer of this._layers) if (!next.has(layer)) layer.detach?.();
 		this._layers = [...layers];
-		for (const layer of layers) if (!before.includes(layer)) layer.attach?.(this);
+		for (const layer of layers) if (!before.has(layer)) layer.attach?.(this);
 		this.invalidate();
 	}
 

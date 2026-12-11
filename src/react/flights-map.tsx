@@ -1,8 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState, type CSSProperties } from "react";
 import type { DitherMap, MapLayer } from "../engine";
 import type { Camera } from "../geo";
-import { FlightsLayer, type Airports, type FlightsOptions, type Route } from "../layers/flights";
-import { ScrimLayer, type ScrimOptions } from "../layers/scrim";
+import { FlightsLayer, type Airports, type FlightsOptions, type Route } from "../features/flights";
+import { ScrimLayer, type ScrimOptions } from "../features/scrim";
 import type { DitherStyle, PresetName } from "../style";
 import { DitherMapView } from "./dither-map-view";
 

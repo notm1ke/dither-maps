@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { cameraToFit, createLayout, greatCircle, mercatorY, latFromMercator, wrap180 } from "../src/geo";
 import { bayerMatrix } from "../src/dither/bayer";
 import { buildNoise, NOISE_SIZE } from "../src/dither/noise";

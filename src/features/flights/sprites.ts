@@ -1,6 +1,6 @@
-import { hexToRgb } from "../color";
+import { hexToRgb } from "../../color";
 
-/** A plane seen from above, nose up. # is a lit pixel. */
+/** A plane seen from above, nose up. # is a lit pixel. Any sprite is rows of `#` and `.`, nose up, any width and height. */
 export const PLANE_SPRITE = [
 	"....#....",
 	"....#....",
@@ -29,9 +29,10 @@ export class PixelSprites {
 		const key = `${color}|${px}`;
 		if (key === this.key) return;
 
-		const source = this.rows.length;
-		// big enough for the sprite turned any way
-		const box = Math.ceil(source * Math.SQRT2);
+		const height = this.rows.length;
+		const width = Math.max(...this.rows.map((row) => row.length));
+		// big enough for the sprite turned any way (its diagonal)
+		const box = Math.ceil(Math.hypot(width, height));
 		this.key = key;
 		this.size = box * px;
 		const [r, g, b] = hexToRgb(color);
@@ -47,13 +48,14 @@ export class PixelSprites {
 			ctx.fillStyle = `rgb(${r},${g},${b})`;
 
 			const center = (box - 1) / 2;
-			const sourceCenter = (source - 1) / 2;
+			const sourceX = (width - 1) / 2;
+			const sourceY = (height - 1) / 2;
 			for (let y = 0; y < box; y++) {
 				for (let x = 0; x < box; x++) {
 					const dx = x - center;
 					const dy = y - center;
-					const sx = Math.round(dx * cos + dy * sin + sourceCenter);
-					const sy = Math.round(-dx * sin + dy * cos + sourceCenter);
+					const sx = Math.round(dx * cos + dy * sin + sourceX);
+					const sy = Math.round(-dx * sin + dy * cos + sourceY);
 					if (this.rows[sy]?.[sx] === "#") ctx.fillRect(x * px, y * px, px, px);
 				}
 			}

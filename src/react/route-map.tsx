@@ -5,6 +5,7 @@ import { ArcsLayer, type Arc } from "../layers/arcs";
 import { PinsLayer, type Pin } from "../layers/pins";
 import { PRESETS, type DitherStyle, type PresetName } from "../style";
 import { DitherMapView } from "./dither-map-view";
+import { useLatest } from "./use-latest";
 
 export type RoutePin = {
 	id: string;
@@ -66,8 +67,7 @@ export const RouteMap = forwardRef<DitherMap | null, RouteMapProps>(function Rou
 	useImperativeHandle(ref, () => map!, [map]);
 	const framed = useRef(false);
 
-	const latest = useRef(props);
-	latest.current = props;
+	const latest = useLatest(props);
 
 	// the land color is a color like the others, so it comes with them
 	const resolvedStyle = useMemo(

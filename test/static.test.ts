@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { renderStaticSvg, staticLandPath, staticLayout, staticPlane } from "../src/static";
+import { expect, test } from "vitest";
+import { renderStaticSvg, staticLandPath, staticLayout, staticPlane, staticSpritePath } from "../src/static";
 
 test("static land is a path of runs, and the same each time", () => {
 	const layout = staticLayout(600, 315);
@@ -25,4 +25,18 @@ test("a whole svg", () => {
 test("a plane off the picture is skipped", () => {
 	const layout = staticLayout(400, 200, { zoom: 6, centerLon: 0, centerLat: 0 });
 	expect(staticPlane(layout, [-122, 37], [-71, 42], 0.5)).toBeNull();
+});
+
+test("a non-square sprite stays centered and whole", () => {
+	const wide = ["#########", ".#######.", "..#####.."];
+	// heading 0 is east: the sprite turns a quarter, so its 9 columns run down and its 3 rows across
+	const d = staticSpritePath(100, 100, 0, 1, wide);
+	const runs = [...d.matchAll(/M(-?\d+) (-?\d+)h(\d+)/g)].map(([, x, y, w]) => ({ x: +x, y: +y, w: +w }));
+	const ys = runs.map((r) => r.y);
+	const xs = runs.flatMap((r) => [r.x, r.x + r.w]);
+	expect(Math.max(...ys) - Math.min(...ys) + 1).toBe(9);
+	expect(Math.max(...xs) - Math.min(...xs)).toBe(3);
+	// centered on (100, 100) within a pixel
+	expect(Math.abs((Math.max(...ys) + Math.min(...ys)) / 2 - 100)).toBeLessThanOrEqual(1);
+	expect(Math.abs((Math.max(...xs) + Math.min(...xs)) / 2 - 100)).toBeLessThanOrEqual(1);
 });

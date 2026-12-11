@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from "react";
+import { useLatest } from "./use-latest";
 import { DitherMap, type DitherMapOptions, type Hit, type MapLayer } from "../engine";
 import type { Camera, LonLat } from "../geo";
 import { attachInteraction, type InteractionOptions } from "../interaction";
@@ -37,8 +38,7 @@ export const DitherMapView = forwardRef<DitherMap | null, DitherMapViewProps>(fu
 	useImperativeHandle(ref, () => map!, [map]);
 
 	// the latest callbacks, so listeners bound once never go stale
-	const latest = useRef(props);
-	latest.current = props;
+	const latest = useLatest(props);
 
 	useEffect(() => {
 		const container = containerRef.current;
@@ -52,7 +52,7 @@ export const DitherMapView = forwardRef<DitherMap | null, DitherMapViewProps>(fu
 			created.destroy();
 			setMap(null);
 		};
-	}, [renderer, minZoom, maxZoom, reducedMotion]);
+	}, [latest, renderer, minZoom, maxZoom, reducedMotion]);
 
 	const styleKey = typeof mapStyle === "string" ? mapStyle : JSON.stringify(mapStyle ?? null);
 	useEffect(() => {

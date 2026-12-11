@@ -10,10 +10,10 @@ import { bayerMatrix, type BayerSize } from "./dither/bayer";
 import { NOISE_SIZE, sharedNoise } from "./dither/noise";
 import { createLayout, greatCircle, type Camera, type Layout, type LonLat } from "./geo";
 import type { LandTopology } from "./land";
-import { PLANE_SPRITE } from "./layers/sprites";
+import { PLANE_SPRITE } from "./features/flights/sprites";
 
 export { createLayout, greatCircle, type Camera, type Layout, type LonLat } from "./geo";
-export { PLANE_SPRITE } from "./layers/sprites";
+export { PLANE_SPRITE } from "./features/flights/sprites";
 
 export type StaticLandOptions = {
 	/** CSS pixels per dither pixel (default 3: coarse enough to read in a link preview) */
@@ -145,8 +145,11 @@ export const staticSpritePath = (x: number, y: number, heading: number, pixel = 
 	const turn = heading + Math.PI / 2;
 	const cos = Math.cos(turn);
 	const sin = Math.sin(turn);
-	const half = Math.ceil((sprite.length * pixel * Math.SQRT2) / 2);
-	const sourceHalf = (sprite.length * pixel) / 2;
+	const height = sprite.length;
+	const width = Math.max(...sprite.map((row) => row.length));
+	const half = Math.ceil((Math.hypot(width, height) * pixel) / 2);
+	const halfX = (width * pixel) / 2;
+	const halfY = (height * pixel) / 2;
 	const cx = Math.round(x);
 	const cy = Math.round(y);
 
@@ -154,8 +157,8 @@ export const staticSpritePath = (x: number, y: number, heading: number, pixel = 
 	for (let row = -half; row < half; row++) {
 		let start: number | null = null;
 		for (let col = -half; col <= half; col++) {
-			const sx = Math.floor(((col + 0.5) * cos + (row + 0.5) * sin + sourceHalf) / pixel);
-			const sy = Math.floor((-(col + 0.5) * sin + (row + 0.5) * cos + sourceHalf) / pixel);
+			const sx = Math.floor(((col + 0.5) * cos + (row + 0.5) * sin + halfX) / pixel);
+			const sy = Math.floor((-(col + 0.5) * sin + (row + 0.5) * cos + halfY) / pixel);
 			const on = col < half && sprite[sy]?.[sx] === "#";
 			if (on && start === null) start = col;
 			if (!on && start !== null) {
