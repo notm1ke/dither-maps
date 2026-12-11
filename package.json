@@ -35,6 +35,7 @@
     "test": "vitest run",
     "prepare": "bun run build",
     "shoot": "bun scripts/shoot.ts",
+    "hero": "curl -sf ${DOCS_URL:-http://localhost:3000}/opengraph-image -o .github/hero.png",
     "pack": "bun run build && bun pm pack --filename dither-maps.tgz",
     "test:watch": "vitest",
     "docs": "bun --cwd docs dev"

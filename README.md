@@ -1,3 +1,5 @@
+![dither-maps: dithered world maps for React and the canvas](.github/hero.png)
+
 # dither-maps
 
 ![version badge](https://img.shields.io/badge/version-0.1.0-8a7be0)

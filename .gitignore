@@ -1,5 +1,7 @@
 node_modules
 dist
 *.png
+# except the README's hero
+!.github/hero.png
 *.tgz
 .DS_Store
