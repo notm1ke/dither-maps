@@ -42,18 +42,7 @@ const byTreeOrder = (a: LayerEntry, b: LayerEntry) => {
 	return a.marker.compareDocumentPosition(b.marker) & FOLLOWING ? -1 : 1;
 };
 
-/**
- * A dithered world map that fills its box, and the layers inside it:
- *
- * ```tsx
- * <DitherMap mapStyle="quiet" interactive style={{ height: 400 }}>
- *   <Arcs arcs={arcs} />
- *   <Pins pins={pins} />
- * </DitherMap>
- * ```
- *
- * The ref (and `useMap()` inside it) is the engine, for flying the camera.
- */
+/** A dithered world map that fills its box, with layers as its children. The ref (and `useMap()` inside it) is the engine. */
 export const DitherMap = forwardRef<Engine | null, DitherMapProps>(function DitherMap(props, ref) {
 	const { mapStyle, home, background = null, renderer, minZoom, maxZoom, reducedMotion, detail, maxDpr, camera, interactive, className, style, children } = props;
 	const containerRef = useRef<HTMLDivElement>(null);
