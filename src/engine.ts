@@ -90,6 +90,7 @@ const resolveStyle = (style: DitherMapOptions["style"]): DitherStyle =>
  * animation) and otherwise holds still, so it costs nothing at rest. It also stops while scrolled out of view.
  */
 export class DitherMap {
+	/** The canvas it draws into. */
 	readonly canvas: HTMLCanvasElement;
 	private ctx: CanvasRenderingContext2D;
 	private renderer: DitherRenderer;
@@ -138,18 +139,22 @@ export class DitherMap {
 
 	// ---- state
 
+	/** The style in use, with the preset's values filled in. */
 	get style(): Readonly<DitherStyle> {
 		return this._style;
 	}
 
+	/** The current camera: `{ zoom, centerLon, centerLat }`. */
 	get camera(): Readonly<Camera> {
 		return this._camera;
 	}
 
+	/** The resting view, which `goHome` flies back to. */
 	get home(): Readonly<Camera> {
 		return this._home;
 	}
 
+	/** The layers, in draw order. */
 	get layers(): readonly MapLayer[] {
 		return this._layers;
 	}
@@ -159,10 +164,12 @@ export class DitherMap {
 		return this.renderer.kind;
 	}
 
+	/** The last frame's projection (`null` before the first), for layers. */
 	get currentLayout() {
 		return this.layout;
 	}
 
+	/** Nothing animates: reduced motion, or `setFrozen(true)`. */
 	get isFrozen() {
 		return this.frozen;
 	}
@@ -172,6 +179,7 @@ export class DitherMap {
 		return fitScale(this.size.width, this.size.height) * this._home.zoom;
 	}
 
+	/** Seconds the map has been animating; stands still while frozen. */
 	get clock() {
 		return this.time;
 	}
@@ -181,6 +189,7 @@ export class DitherMap {
 		return this.layout?.project(lon, lat) ?? null;
 	}
 
+	/** The `[lon, lat]` under a point in CSS pixels (`null` before the map has a size). */
 	unproject(x: number, y: number): LonLat | null {
 		if (!this.layout) return null;
 		const [lon, lat] = this.layout.unproject(x, y);
@@ -189,6 +198,7 @@ export class DitherMap {
 
 	// ---- setup
 
+	/** A preset name, or overrides on the quiet preset. In React, use the `mapStyle` prop. */
 	setStyle(style: PresetName | Partial<DitherStyle>) {
 		const next = typeof style === "string" ? { ...PRESETS[style] } : { ...this._style, ...style };
 		if (next.pixelSize !== this._style.pixelSize) this.layoutDirty = true;
@@ -197,12 +207,13 @@ export class DitherMap {
 		this.invalidate();
 	}
 
+	/** The fill under the land; `null` leaves it transparent. In React, use the `background` prop. */
 	setBackground(background: string | null) {
 		this.options.background = background;
 		this.invalidate();
 	}
 
-	/** Changes the resting view. `move` flies there too (default: only if the camera is at the old home). */
+	/** Changes the resting view. `move` flies there too (default: only if the camera is at the old home). In React, use the `home` prop. */
 	setHome(home: DitherMapOptions["home"], move?: boolean) {
 		const atHome = !this.tween && sameCamera(this._camera, this._home);
 		this.options.home = home;
@@ -212,12 +223,14 @@ export class DitherMap {
 		else this.invalidate();
 	}
 
+	/** Adds a layer, on top unless `index` says where. In React, use layer components. */
 	addLayer(layer: MapLayer, index = this._layers.length) {
 		this._layers.splice(index, 0, layer);
 		layer.attach?.(this);
 		this.invalidate();
 	}
 
+	/** Takes a layer off the map. */
 	removeLayer(layer: MapLayer) {
 		const i = this._layers.indexOf(layer);
 		if (i < 0) return;
@@ -226,6 +239,7 @@ export class DitherMap {
 		this.invalidate();
 	}
 
+	/** Replaces the layer list, in draw order. */
 	setLayers(layers: MapLayer[]) {
 		const next = new Set(layers);
 		const before = new Set(this._layers);
@@ -291,7 +305,7 @@ export class DitherMap {
 		this.invalidate();
 	}
 
-	/** Flies to fit these places, inside `padding` (space covered by other content). */
+	/** Flies to fit these `[lon, lat]` places, inside `padding` (space covered by other content), with `margin` CSS pixels around them. */
 	fitBounds(
 		points: LonLat[],
 		opts: { padding?: Partial<Padding>; margin?: number; maxZoom?: number; duration?: number; singleZoom?: number } = {},
@@ -304,6 +318,7 @@ export class DitherMap {
 		if (camera) this.flyTo(camera, opts);
 	}
 
+	/** Flies back to the home view. */
 	goHome(opts?: { duration?: number }) {
 		this.flyTo(this._home, opts);
 	}
@@ -511,6 +526,7 @@ export class DitherMap {
 
 	// ---- environment
 
+	/** Stops or restarts animation; a flight in progress lands at once. In React, use the `reducedMotion` prop. */
 	setFrozen(frozen: boolean) {
 		if (frozen === this.frozen) return;
 		this.frozen = frozen;
@@ -565,6 +581,7 @@ export class DitherMap {
 		measure();
 	}
 
+	/** Stops drawing, removes its listeners and observers, and detaches the layers. `<DitherMap>` calls it for you. */
 	destroy() {
 		if (this.destroyed) return;
 		this.destroyed = true;
