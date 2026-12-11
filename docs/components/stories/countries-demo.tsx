@@ -44,7 +44,7 @@ function Lit({ highlight, density, fade, hover, zoomOnClick, borders, borderAlph
   );
 }
 
-export function CountriesDemo({ highlight = ['Japan', 'Brazil'], density = 0.85, fade = 0.25, hover = true, zoomOnClick = true, borders = 'off', borderAlpha, borderWidth = 1, coastlines = true }: CountriesDemoProps) {
+export function CountriesDemo({ highlight = ['United States of America'], density = 0.85, fade = 0.25, hover = true, zoomOnClick = true, borders = 'off', borderAlpha, borderWidth = 1, coastlines = true }: CountriesDemoProps) {
   const theme = useInk();
   return (
     <Frame>
