@@ -12,9 +12,7 @@ dither-maps is a TypeScript library for drawing dithered world maps on a canvas.
 - The camera flies, fits bounds, pans and zooms.
 - A DOM-free renderer produces SVG for Open Graph images.
 
-The library was extracted from the maps on m1ke.co and skyfares, and reproduces both looks.
-
-Documentation, with a live, configurable example of every layer: the `docs/` site (`bun run docs`).
+**Docs:** [dither-maps.m1ke.co](https://dither-maps.m1ke.co)
 
 ## Installation
 
