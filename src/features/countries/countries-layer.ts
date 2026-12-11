@@ -1,11 +1,25 @@
 import { geoPath } from "d3-geo";
 import { hexToRgb } from "../../color";
-import { countryAt, countryShape, hasCountryDetail, loadCountryDetail } from "./data";
+import { countryAt, countryBorders, countryShape, hasCountryDetail, loadCountryDetail } from "./data";
 import { layoutProjection } from "../../projection";
 import { bayerMatrix } from "../../dither/bayer";
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import type { Layout } from "../../geo";
 import { DETAIL_SCALE } from "../../land";
+
+export type BorderOptions = {
+	/**
+	 * `"dotted"` (default): every other cell of the land's dither grid along the border. `"pixels"`: every cell, a solid
+	 * stepped line in the grid. `"line"`: a smooth stroke, `width` CSS pixels wide.
+	 */
+	style?: "dotted" | "pixels" | "line";
+	/** the layer's `color` by default, else the land's */
+	color?: string;
+	/** opacity; the land's alpha × 2 by default */
+	alpha?: number;
+	/** CSS pixels, for `"line"` (default 1) */
+	width?: number;
+};
 
 export type CountriesOptions = {
 	id?: string;
@@ -21,9 +35,13 @@ export type CountriesOptions = {
 	pickable?: boolean;
 	/** load the finer outlines once zoomed in (default true) */
 	detail?: boolean;
+	/** draw the borders between countries (not coastlines), over any highlights. Default off. */
+	borders?: boolean | BorderOptions;
 };
 
 type Pattern = { key: string; value: CanvasPattern };
+/** borders drawn in the dither grid, kept until the view or the look changes */
+type BorderRaster = { layout: Layout; key: string; canvas: HTMLCanvasElement };
 
 /**
  * Lights countries with a denser dither, in the land's own pixel grid so it reads as the land lighting up. Highlights
@@ -36,6 +54,7 @@ export class CountriesLayer implements MapLayer {
 	private shown = new Map<string, number>();
 	private pattern: Pattern | null = null;
 	private projection: { layout: Layout; value: ReturnType<typeof layoutProjection> } | null = null;
+	private borderRaster: BorderRaster | null = null;
 	private opts: CountriesOptions;
 
 	constructor(opts: CountriesOptions = {}) {
@@ -54,6 +73,7 @@ export class CountriesLayer implements MapLayer {
 	setOptions(opts: Partial<CountriesOptions>) {
 		Object.assign(this.opts, opts);
 		this.pattern = null;
+		this.borderRaster = null;
 		this.map?.invalidate();
 	}
 
@@ -84,7 +104,8 @@ export class CountriesLayer implements MapLayer {
 	}
 
 	draw(ctx: CanvasRenderingContext2D, state: FrameState) {
-		if (this.shown.size === 0) return;
+		const borders = this.borderOptions();
+		if (this.shown.size === 0 && !borders) return;
 		const { layout, style } = state;
 
 		const wantsDetail = this.opts.detail !== false && layout.scale > DETAIL_SCALE;
@@ -92,23 +113,91 @@ export class CountriesLayer implements MapLayer {
 		const detailed = wantsDetail && hasCountryDetail();
 
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		ctx.fillStyle = this.patternFor(ctx, state);
 		if (this.projection?.layout !== layout) this.projection = { layout, value: layoutProjection(layout, 1) };
 		const path = geoPath(this.projection.value, ctx);
 
-		// zoomed in, the country is most of the screen, and a full-strength light on all of it is just a wash
-		const calm = 1 / (1 + Math.max(0, layout.scale / state.map.homeScale - 1) * 0.3);
-		const alpha = this.opts.alpha ?? Math.min(1, style.landAlpha * 1.2);
+		if (this.shown.size > 0) {
+			ctx.fillStyle = this.patternFor(ctx, state);
+			// zoomed in, the country is most of the screen, and a full-strength light on all of it is just a wash
+			const calm = 1 / (1 + Math.max(0, layout.scale / state.map.homeScale - 1) * 0.3);
+			const alpha = this.opts.alpha ?? Math.min(1, style.landAlpha * 1.2);
 
-		for (const [name, amount] of this.shown) {
-			const shape = countryShape(name, detailed);
-			if (!shape) continue;
-			ctx.globalAlpha = Math.min(1, amount * alpha * calm);
-			ctx.beginPath();
-			path(shape);
-			ctx.fill();
+			for (const [name, amount] of this.shown) {
+				const shape = countryShape(name, detailed);
+				if (!shape) continue;
+				ctx.globalAlpha = Math.min(1, amount * alpha * calm);
+				ctx.beginPath();
+				path(shape);
+				ctx.fill();
+			}
+		}
+
+		if (borders) {
+			const color = borders.color ?? this.opts.color ?? style.landColor;
+			ctx.globalAlpha = Math.min(1, borders.alpha ?? style.landAlpha * 2);
+			if (borders.style === "line") {
+				ctx.strokeStyle = color;
+				ctx.lineWidth = (borders.width ?? 1) * layout.dpr;
+				ctx.lineJoin = "round";
+				ctx.beginPath();
+				path(countryBorders(detailed));
+				ctx.stroke();
+			} else {
+				ctx.drawImage(this.rasterBorders(state, borders.style ?? "dotted", color, detailed), 0, 0);
+			}
 		}
 		ctx.globalAlpha = 1;
+	}
+
+	private borderOptions(): BorderOptions | null {
+		const { borders } = this.opts;
+		if (!borders) return null;
+		return borders === true ? {} : borders;
+	}
+
+	/**
+	 * The borders as cells of the land's dither grid: stroked one cell wide into a canvas a pixel per cell, kept where
+	 * mostly covered, then (dotted) thinned so no two lit cells touch. Cells are `cell` device pixels from the canvas
+	 * origin, the same grid as the land's dots.
+	 */
+	private rasterBorders({ layout, cell }: FrameState, style: "dotted" | "pixels", color: string, detailed: boolean) {
+		const key = [style, color, cell, detailed].join("|");
+		const cached = this.borderRaster;
+		if (cached && cached.layout === layout && cached.key === key) return cached.canvas;
+
+		const cols = Math.ceil((layout.width * layout.dpr) / cell);
+		const rows = Math.ceil((layout.height * layout.dpr) / cell);
+		const mask = document.createElement("canvas");
+		mask.width = cols;
+		mask.height = rows;
+		const m = mask.getContext("2d", { willReadFrequently: true })!;
+		m.strokeStyle = "#000";
+		m.lineWidth = 1;
+		m.beginPath();
+		geoPath(layoutProjection(layout, cell), m)(countryBorders(detailed));
+		m.stroke();
+		const coverage = m.getImageData(0, 0, cols, rows).data;
+
+		const lit = new Uint8Array(cols * rows);
+		const canvas = cached?.canvas ?? document.createElement("canvas");
+		if (canvas.width !== cols * cell) canvas.width = cols * cell;
+		if (canvas.height !== rows * cell) canvas.height = rows * cell;
+		const out = canvas.getContext("2d")!;
+		out.clearRect(0, 0, canvas.width, canvas.height);
+		out.fillStyle = color;
+		const at = (x: number, y: number) => x >= 0 && x < cols && y >= 0 && lit[y * cols + x] === 1;
+		for (let y = 0; y < rows; y++) {
+			for (let x = 0; x < cols; x++) {
+				if (coverage[(y * cols + x) * 4 + 3] < 100) continue;
+				// in scan order, skip a cell touching one already lit: every other cell along a line, whatever its angle
+				if (style === "dotted" && (at(x - 1, y) || at(x - 1, y - 1) || at(x, y - 1) || at(x + 1, y - 1))) continue;
+				lit[y * cols + x] = 1;
+				out.fillRect(x * cell, y * cell, cell, cell);
+			}
+		}
+
+		this.borderRaster = { layout, key, canvas };
+		return canvas;
 	}
 
 	/** The dither pattern a highlight is filled with, aligned to the base layer's grid. */

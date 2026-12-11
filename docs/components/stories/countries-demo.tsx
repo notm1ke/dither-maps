@@ -15,9 +15,15 @@ export interface CountriesDemoProps {
   hover?: boolean;
   /** fly to a country when it's clicked */
   zoomOnClick?: boolean;
+  /** the borders between countries: dots in the dither grid, solid grid cells, a smooth line, or none */
+  borders?: 'off' | 'dotted' | 'pixels' | 'line';
+  /** the borders' opacity, 0 to 1; empty for the land's alpha × 2 */
+  borderAlpha?: number;
+  /** a `line` border's width, CSS pixels */
+  borderWidth?: number;
 }
 
-function Lit({ highlight, density, fade, hover, zoomOnClick }: Required<CountriesDemoProps>) {
+function Lit({ highlight, density, fade, hover, zoomOnClick, borders, borderAlpha, borderWidth }: CountriesDemoProps & Required<Pick<CountriesDemoProps, 'highlight' | 'hover' | 'zoomOnClick'>>) {
   const map = useMap();
   const [hovered, setHovered] = useState<string | null>(null);
   const lit = hover && hovered ? [...highlight, hovered] : highlight;
@@ -27,6 +33,7 @@ function Lit({ highlight, density, fade, hover, zoomOnClick }: Required<Countrie
         highlight={lit}
         density={density}
         fade={fade}
+        borders={borders && borders !== 'off' ? { style: borders, alpha: borderAlpha, width: borderWidth } : false}
         onHover={setHovered}
         onClick={(name) => zoomOnClick && map?.fitBounds(countryFocus(name) ?? [], { margin: 40 })}
       />
@@ -35,12 +42,12 @@ function Lit({ highlight, density, fade, hover, zoomOnClick }: Required<Countrie
   );
 }
 
-export function CountriesDemo({ highlight = ['Japan', 'Brazil'], density = 0.85, fade = 0.25, hover = true, zoomOnClick = true }: CountriesDemoProps) {
+export function CountriesDemo({ highlight = ['Japan', 'Brazil'], density = 0.85, fade = 0.25, hover = true, zoomOnClick = true, borders = 'off', borderAlpha, borderWidth = 1 }: CountriesDemoProps) {
   const theme = useInk();
   return (
     <Frame>
       <DitherMap mapStyle={{ landColor: theme.land, landAlpha: 0.45 }} interactive style={{ height: '100%' }}>
-        <Lit highlight={highlight} density={density} fade={fade} hover={hover} zoomOnClick={zoomOnClick} />
+        <Lit highlight={highlight} density={density} fade={fade} hover={hover} zoomOnClick={zoomOnClick} borders={borders} borderAlpha={borderAlpha} borderWidth={borderWidth} />
         <HomeButton />
       </DitherMap>
     </Frame>

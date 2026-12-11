@@ -1,6 +1,6 @@
 import { geoArea, geoBounds, geoContains } from "d3-geo";
-import type { Feature, MultiPolygon, Polygon } from "geojson";
-import { feature } from "topojson-client";
+import type { Feature, MultiLineString, MultiPolygon, Polygon } from "geojson";
+import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import countries110 from "world-atlas/countries-110m.json";
 import { wrap180, type LonLat } from "../../geo";
@@ -37,6 +37,7 @@ const build = (topology: unknown, boundsOf?: (name: string) => Country["bounds"]
 let coarse: Country[] | null = null;
 let coarseByName: Map<string, Country> | null = null;
 let fine: Country[] | null = null;
+let fineTopology: unknown = null;
 const fineByName = new Map<string, Country>();
 let fineLoading: Promise<void> | null = null;
 
@@ -55,12 +56,28 @@ export const countries = (): readonly Country[] => coarseList();
 export const loadCountryDetail = (): Promise<void> =>
 	(fineLoading ??= import("world-atlas/countries-50m.json").then((m) => {
 		coarseList();
-		fine = build((m as { default: unknown }).default ?? m, (name) => coarseByName!.get(name)?.bounds);
+		fineTopology = (m as { default: unknown }).default ?? m;
+		fine = build(fineTopology, (name) => coarseByName!.get(name)?.bounds);
 		fineByName.clear();
 		for (const country of fine) fineByName.set(country.name, country);
 	}));
 
 export const hasCountryDetail = () => fine !== null;
+
+/** The lines between countries: only arcs two countries share, so no coastlines, and each border once. */
+const bordersOf = (topology: unknown): MultiLineString => {
+	const t = topology as Topology<{ countries: GeometryCollection }>;
+	return mesh(t, t.objects.countries, (a, b) => a !== b);
+};
+
+let coarseBorders: MultiLineString | null = null;
+let fineBorders: MultiLineString | null = null;
+
+/** Every land border, from the finer outlines once they're loaded and asked for. */
+export const countryBorders = (detailed = false): MultiLineString => {
+	if (detailed && fineTopology) return (fineBorders ??= bordersOf(fineTopology));
+	return (coarseBorders ??= bordersOf(countries110));
+};
 
 export const countryShape = (name: string, detailed = false): CountryShape | undefined => {
 	coarseList();

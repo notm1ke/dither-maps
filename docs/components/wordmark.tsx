@@ -1,4 +1,4 @@
-// The project mark, E4-short from the icon lab (design/icon-lab, round 3): a folded map, solid sea with dithered land.
+// The project mark: a folded map, solid sea with dithered land.
 // '#' is lit, '+' is a 50% checker (lit where x + y is even, as the lab draws it), '.' is empty.
 const MARK = `
 ...##.##.......##
