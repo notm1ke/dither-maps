@@ -1,10 +1,14 @@
 'use client';
 import { HERO_STYLE, QUIET_STYLE } from 'dither-maps';
 import { DitherMap } from 'dither-maps/react';
-import { Frame } from './shared';
+import { Frame, useDark } from './shared';
 
 // the presets' values, so overriding one field keeps the rest of the chosen preset
 const presetValues = { quiet: QUIET_STYLE, hero: HERO_STYLE };
+
+// the quiet preset's pale land is made for dark pages and all but vanishes on a light one: there, unless the controls
+// set them, use the page's own "a light page" recipe
+const QUIET_ON_LIGHT = { landColor: '#4a5d86', landAlpha: 0.38 };
 
 export interface StyleDemoProps {
   /** start from a preset; the fields below override it */
@@ -36,8 +40,12 @@ export interface StyleDemoProps {
 }
 
 export function StyleDemo({ preset = 'quiet', renderer = 'auto', background, ...overrides }: StyleDemoProps) {
+  const dark = useDark();
   // a preset name alone, or the preset with the fields that were set
-  const set = Object.fromEntries(Object.entries(overrides).filter(([, v]) => v !== undefined && v !== ''));
+  const set = {
+    ...(preset === 'quiet' && !dark ? QUIET_ON_LIGHT : {}),
+    ...Object.fromEntries(Object.entries(overrides).filter(([, v]) => v !== undefined && v !== '')),
+  };
   return (
     <Frame>
       <DitherMap
