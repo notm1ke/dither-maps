@@ -1,6 +1,6 @@
-// The worked example in .agents/skills/dither-maps-addons/SKILL.md. Kept here so it's type-checked and tested.
-import type { DitherMap, FrameState, MapLayer } from "../../src/engine";
-import { forEachWorldCopy, type LonLat } from "../../src/geo";
+// The worked example in .agents/skills/dither-maps-addons/SKILL.md. Kept here so it's type-checked and tested,
+// and it imports the way an app would, so the names the skill uses are proven to be public.
+import { forEachWorldCopy, type DitherMap, type FrameState, type LonLat, type MapLayer } from "dither-maps";
 
 export type RangeRing = { id: string; center: LonLat; km: number };
 

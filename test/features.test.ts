@@ -5,6 +5,8 @@ import { countryAt, countryFocus } from "../src/features/countries";
 import { FlightsLayer } from "../src/features/flights";
 import { createLayout } from "../src/geo";
 import { QUIET_STYLE } from "../src/style";
+// the helpers the add-ons skill points to, from the public entry
+import { distanceToSegment, greatCircle, mercatorY, wrap180 } from "dither-maps";
 
 const frame = (over: Partial<FrameState> = {}): FrameState => ({
 	map: {} as DitherMap,
@@ -16,6 +18,13 @@ const frame = (over: Partial<FrameState> = {}): FrameState => ({
 	moving: false,
 	frozen: false,
 	...over,
+});
+
+test("the helpers the add-ons skill names are public", () => {
+	expect(wrap180(190)).toBe(-170);
+	expect(mercatorY(0)).toBeCloseTo(0);
+	expect(greatCircle([0, 0], [10, 0]).length).toBeGreaterThan(2);
+	expect(distanceToSegment(0, 1, 0, 0, 10, 0)).toBe(1);
 });
 
 describe("beacons", () => {
