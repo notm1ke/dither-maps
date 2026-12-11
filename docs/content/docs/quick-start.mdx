@@ -75,3 +75,7 @@ export function Routes() {
 
 - A blank box means `<DitherMap>` has no height: give it one, or `position: absolute; inset: 0` inside a sized parent.
 - The engine's `rendererKind` is `"gpu"` with WebGL 2, and `"cpu"` without it. Both draw the same pixels.
+
+## For Coding Agents
+
+The package ships skills for coding agents in `node_modules/dither-maps/.agents/skills`: one for putting a map in an app, one for customizing it, and one for writing your own layers. Point your agent there, or copy them into your project's skills folder.

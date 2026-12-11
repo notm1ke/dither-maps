@@ -11,7 +11,8 @@ description: The words these docs use, and what each one is in the code.
 | Built-in layer | A layer that ships with the library. `ArcsLayer` and `PinsLayer` are in the core entry; the rest are features |
 | Feature | A built-in layer from `dither-maps/features`: flights, countries, weighted, daylight, graticule, beacons and the scrim |
 | Draw order | Layers draw in the order they appear in the JSX, later on top, however they're nested or wrapped |
-| Hit | What's under the pointer: `{ layer, id }`, the layer's `id` and the item's `id` |
+| Props | A layer's props are its data and options, compared by content: an inline array that's equal to the last one changes nothing, so there's no need for `useMemo` |
+| Hit | What's under the pointer: `{ layer, id }`, the layer's `id` and the item's `id`. Two layers of the same kind on one map need different `id`s, or their hits look alike |
 | Style | A `DitherStyle`: the land's color, density, noise and pixel size |
 | Preset | A named style: `quiet` (still and soft) or `hero` (drifting, with sea speckle) |
 | Home | The map's resting view, `{ zoom, centerLon, centerLat }`. Zoom 1 fits the world to cover the box |
@@ -27,6 +28,6 @@ Every position is `[lon, lat]`, or `{ lon, lat }`: longitude first.
 | Import from | What's in it |
 | --- | --- |
 | `dither-maps` | The engine, `ArcsLayer`, `PinsLayer`, styles, presets and geography helpers |
-| `dither-maps/features` | `FlightsLayer`, `CountriesLayer`, `WeightedLayer`, `DaylightLayer`, `GraticuleLayer`, `BeaconsLayer`, `ScrimLayer`, `countryAt`, `countryFocus`, `subsolarPoint` |
+| `dither-maps/features` | `FlightsLayer`, `CountriesLayer`, `WeightedLayer`, `DaylightLayer`, `GraticuleLayer`, `BeaconsLayer`, `ScrimLayer`, `countryAt`, `countryFocus`, `subsolarPoint`, `sunAltitude` |
 | `dither-maps/react` | `<DitherMap>`, a component per layer, `<Layer>`, `<FitBounds>`, `useMap`, `heroHome` |
 | `dither-maps/static` | SVG output for Open Graph images, with no DOM |

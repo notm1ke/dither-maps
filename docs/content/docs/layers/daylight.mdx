@@ -28,6 +28,17 @@ export function DayAndNight() {
 - By default the night side thins the land's dots, past a dusk `twilight` degrees wide. With `color`, it shades the night in dots of that color instead, over the sea too.
 - Thinning erases what's under it, so put `<Daylight>` first, before the other layers.
 
+## The Sun
+
+The layer's math is public, for placing things by daylight yourself:
+
+```ts twoslash
+import { subsolarPoint, sunAltitude } from 'dither-maps/features';
+
+const sun = subsolarPoint(Date.now()); // [lon, lat] where the sun is straight overhead
+const altitude = sunAltitude(sun, -0.13, 51.51); // degrees above London's horizon; below 0 is night
+```
+
 ## Props
 
 <auto-type-table path="../types.ts" name="DaylightProps" />

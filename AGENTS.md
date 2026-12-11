@@ -1,6 +1,6 @@
 # dither-maps
 
-A TypeScript library for dithered world maps on a canvas. README.md is the user-facing overview and API. This file covers working on the library itself.
+A TypeScript library for dithered world maps on a canvas. README.md is a short overview; the docs site (docs/, at dither-maps.m1ke.co) is the user-facing guide and API. This file covers working on the library itself.
 
 ## Skills
 
@@ -36,8 +36,8 @@ Entry points: `dither-maps` (core), `dither-maps/features`, `dither-maps/react`,
 ## Rules
 
 - **Imports only go one way.** Core never imports from `features/`. A feature imports only from core (`../../engine`, `../../geo`, …), never from another feature. `react/` and `static.ts` may import both.
-- **A new add-on is a feature**, in `src/features/<name>/` with `index.ts`, `<name>-layer.ts` and anything else it needs. Export it from `src/features/index.ts`, give it a component in `src/react/layers.tsx`, and add a row to the README's table.
-- **React is composition.** `<DitherMap>` holds layer components as children, and draw order is JSX order (hidden markers, sorted by document position). Don't add pre-built map components with fixed layers: show them as recipes in the README and demo instead.
+- **A new add-on is a feature**, in `src/features/<name>/` with `index.ts`, `<name>-layer.ts` and anything else it needs. Export it from `src/features/index.ts`, give it a component in `src/react/layers.tsx`, and give it a page in `docs/content/docs/layers/` with a story.
+- **React is composition.** `<DitherMap>` holds layer components as children, and draw order is JSX order (hidden markers, sorted by document position). Don't add pre-built map components with fixed layers: show them as recipes in the docs instead.
 - **Leave the fixes the code comments explain alone**:
   - noise anchored to the world and Bayer dots anchored to the screen (prevents flicker)
   - a whole number of noise repeats around the world (no seam at the antimeridian)

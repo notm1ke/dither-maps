@@ -100,3 +100,15 @@ In order of impact:
 5. `detail={false}`, so the 1:50m coastline never loads.
 
 Maps that are scrolled out of view pause, and every map on the page shares one WebGL context.
+
+## What Moves With the Map
+
+The noise patches move with the world when you drag, but the Bayer dots stay fixed to the screen. That's on purpose: a dot pattern that moved with a drag would flip most of its pixels every frame, which reads as flicker.
+
+## What's Bundled
+
+The world outlines come with the package, so the map needs no network requests of its own:
+
+- The 1:110m outlines are inline, and draw the world at every zoom.
+- The 1:50m outlines are lazy chunks of about 0.5 MB each, loaded only after zooming in. `detail={false}` turns them off.
+- The only runtime dependencies are `d3-geo` and `topojson-client`.

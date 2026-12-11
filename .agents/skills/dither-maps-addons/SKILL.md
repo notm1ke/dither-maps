@@ -23,7 +23,6 @@ Before writing one, check that the existing pieces can't do it with options:
   Then:
   - Add `export * from "./<name>"` to `src/features/index.ts`.
   - Add its component to `src/react/layers.tsx`, following `<Beacons>`: `useState(() => new XLayer(data, opts))`, `useOptions(layer, opts)`, `useContent(data, (d) => layer.set(d))`, a `forwardRef` exposing the layer, and `return <Layer layer={layer} onHover={onHover} onClick={onClick} />`. Export it from `src/react/index.ts`. (`react/` may import features; features never import `react/`.)
-  - Add a row to the README's "Layers and features" table.
   - Add tests in `test/features/<name>.test.ts`, and a page in `docs/content/docs/layers/` with a story (a demo component in `docs/components/stories/` and a `*.story.tsx`; copy `beacons`).
 
   Import only from core (`../../engine`, `../../geo`, `../../color`, `../../dither/...`). Never import from another feature, and never from core into a feature.
