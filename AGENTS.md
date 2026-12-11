@@ -44,6 +44,7 @@ Entry points: `dither-maps` (core), `dither-maps/features`, `dither-maps/react`,
   - never reassigning an unchanged canvas size, and drawing synchronously after a resize
   - even-odd fill, skipping Antarctica, unwrapping longitudes
   - copying the shared WebGL buffer out right after shading
+  - `image-rendering: pixelated` on the canvas (smoothing at a fractional devicePixelRatio greys the dither and flickers on scroll)
 - **No DOM at module top level.** Server code imports this package (`static`, and SSR of the React entry).
 - **No framework coupling in core**: no theme libraries, Tailwind or Next. Colors come in as options or props.
 - **Comments say why.** Name things plainly.
