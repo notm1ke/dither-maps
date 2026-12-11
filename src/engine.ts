@@ -120,9 +120,8 @@ export class DitherMap {
 		this.options = options;
 		this.ctx = canvas.getContext("2d")!;
 		// The canvas is sized in whole device pixels, but at a fractional devicePixelRatio (0.9, 1.8: browser zoom, scaled
-		// displays) it sits at fractional device positions, and the browser smooths it to fit. Smoothing turns a dither of
-		// one- or two-pixel dots to grey, differently at each scroll offset: a flicker while scrolling. Nearest neighbour keeps
-		// every dot whole and moves the image a whole pixel at a time.
+		// displays) its box is a fraction of a pixel off that size and it sits at fractional device positions, so the browser
+		// resamples it. Smoothing turns a dither of one- or two-pixel dots grey; nearest neighbour keeps every dot whole.
 		canvas.style.imageRendering = "pixelated";
 		this.renderer = createDitherRenderer(options.renderer);
 		this._style = resolveStyle(options.style);
