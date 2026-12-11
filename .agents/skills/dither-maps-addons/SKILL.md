@@ -5,15 +5,15 @@ description: Write something that draws on top of a dither-maps map, such as mar
 
 # Write an add-on for dither-maps
 
-Everything drawn over the land is a **layer**: an object implementing `MapLayer`. The map calls it once per frame. A **feature** is a layer that ships with the library, in `src/features/<name>/`.
+Everything drawn over the land is a **layer**: an object implementing `MapLayer`. The map calls it once per frame. A **feature** is a layer that ships with the library, in `src/features/<name>/`. In React, each layer also has a small component (`<Arcs>`, `<Flights>`…) that renders `<Layer layer={…} />` inside `<DitherMap>`.
 
 Before writing one, check that the existing pieces can't do it with options:
-- `ArcsLayer` and `PinsLayer` are core.
-- `FlightsLayer`, `CountriesLayer`, `BeaconsLayer` and `ScrimLayer` are in `dither-maps/features`.
+- `ArcsLayer` and `PinsLayer` (`<Arcs>`, `<Pins>`) are core.
+- `FlightsLayer`, `CountriesLayer`, `BeaconsLayer` and `ScrimLayer` (`<Flights>`, `<Countries>`, `<Beacons>`, `<Scrim>`) are features.
 
 ## Where it goes
 
-- **In an app:** a file in the app (`map/my-layer.ts`) that imports types from `dither-maps`. Nothing else is needed.
+- **In an app:** a file in the app (`map/my-layer.ts`) that imports types from `dither-maps`, plus a component for it if the app uses React (see "Use it in React" below).
 - **In the library** (worth reusing across projects): `src/features/<name>/` containing:
   - `index.ts`, the public API (export the class, its options type and its data types)
   - `<name>-layer.ts`
@@ -21,6 +21,7 @@ Before writing one, check that the existing pieces can't do it with options:
 
   Then:
   - Add `export * from "./<name>"` to `src/features/index.ts`.
+  - Add its component to `src/react/layers.tsx`, following `<Beacons>`: `useState(() => new XLayer(data, opts))`, `useOptions(layer, opts)`, `useContent(data, (d) => layer.set(d))`, a `forwardRef` exposing the layer, and `return <Layer layer={layer} onHover={onHover} onClick={onClick} />`. Export it from `src/react/index.ts`. (`react/` may import features; features never import `react/`.)
   - Add a row to the README's "Layers and features" table.
   - Add tests in `test/` and a card in `demo/src/main.tsx`.
 
@@ -118,7 +119,34 @@ export class RangeRingsLayer implements MapLayer {
 }
 ```
 
-Use it like any other layer: `new DitherMap(canvas, { layers: [new RangeRingsLayer(...)] })`, or put it in `layers` on `<DitherMapView>`.
+Without React: `new DitherMap(canvas, { layers: [new RangeRingsLayer(...)] })`, or `map.addLayer(layer)`.
+
+## Use it in React
+
+Wrap the class in a component that makes it once and renders `<Layer>`. `<Layer>` registers it with the enclosing `<DitherMap>`, and the layer's place in the JSX is its draw order:
+
+```tsx
+"use client";
+import { useEffect, useState } from "react";
+import { Layer } from "dither-maps/react";
+import { RangeRingsLayer, type RangeRing } from "./range-rings-layer";
+
+export function RangeRings({ rings, color, onClick }: { rings: RangeRing[]; color?: string; onClick?: (id: string) => void }) {
+	const [layer] = useState(() => new RangeRingsLayer(rings, { color })); // once: a new object would replace the layer
+	useEffect(() => layer.set(rings), [layer, rings]);                     // data changes go through the layer's own methods
+	return <Layer layer={layer} onClick={onClick} />;                       // hits whose layer is this one's id come here
+}
+
+<DitherMap interactive style={{ height: 400 }}>
+	<Countries />
+	<RangeRings rings={rings} onClick={(id) => …} />   {/* over the countries, under the beacons */}
+	<Beacons beacons={beacons} />
+</DitherMap>
+```
+
+Inside any component under `<DitherMap>`, `useMap()` returns the engine (or `null` before it exists). Use it for camera moves, or for a layer that needs the map before it can work, like `ScrimLayer.track`. Put that work in an effect that depends on the map, because the engine is made anew if `renderer`, the zoom limits or `reducedMotion` change.
+
+The demo's `RangeRings` component (`demo/src/main.tsx`) is this exact pattern, toggled on and off to test draw order.
 
 ## Patterns from the existing features
 

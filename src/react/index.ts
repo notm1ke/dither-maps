@@ -1,3 +1,22 @@
-export { DitherMapView, type DitherMapViewProps } from "./dither-map-view";
-export { RouteMap, type RouteMapColors, type RouteMapProps, type RoutePin } from "./route-map";
-export { FlightsMap, heroHome, type FlightsMapProps } from "./flights-map";
+export { DitherMap, type DitherMapProps } from "./dither-map";
+export { useMap } from "./context";
+export { Layer, type LayerProps } from "./layer";
+export {
+	Arcs,
+	Beacons,
+	Countries,
+	FitBounds,
+	Flights,
+	Pins,
+	Scrim,
+	type ArcsProps,
+	type BeaconsProps,
+	type CountriesProps,
+	type FitBoundsProps,
+	type FlightsProps,
+	type PinsProps,
+	type ScrimProps,
+} from "./layers";
+export { heroHome } from "./hero-home";
+/** the engine behind `<DitherMap>` (what its ref and `useMap()` give), named apart from the component */
+export type { DitherMap as DitherMapInstance } from "../engine";

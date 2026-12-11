@@ -39,7 +39,7 @@ Copy one and edit it to make your own: `{ ...HERO_STYLE, landColor: "#7dd3fc" }`
 ```ts
 // a light page (#f6f5f1): dark land, low alpha, white halo on labels
 { landColor: "#4a5d86", landAlpha: 0.38, landDensity: 0.5, pixelSize: 2 }
-// RouteMap colors: { land: "#4a5d86", ink: "#1d2333", halo: "#f6f5f1" }
+// with <Arcs color="#1d2333" /> and <Pins ink="#1d2333" halo="#f6f5f1" />
 
 // chunky retro terminal on a near-black page
 { landColor: "#7dff9b", landAlpha: 0.7, landDensity: 0.6, oceanDensity: 0, pixelSize: 4, bayer: 4, blur: 1, noiseAmount: 0.35, noiseSpeed: 0.2 }
@@ -56,15 +56,18 @@ Copy one and edit it to make your own: `{ ...HERO_STYLE, landColor: "#7dd3fc" }`
 ```tsx
 const { resolvedTheme } = useTheme(); // next-themes, or your own
 const dark = resolvedTheme !== "light";
-<RouteMap colors={dark ? { land: "#86a8ec", ink: "#eef3ff", halo: "#0b0b0f" } : { land: "#4a5d86", ink: "#1d2333", halo: "#f6f5f1" }} … />
-// generic view: <DitherMapView mapStyle={{ landColor: dark ? … : …, landAlpha: dark ? 0.3 : 0.38 }} background={null} />
+const ink = dark ? "#eef3ff" : "#1d2333";
+<DitherMap mapStyle={{ landColor: dark ? "#86a8ec" : "#4a5d86", landAlpha: dark ? 0.3 : 0.38 }}>
+	<Arcs arcs={arcs} color={ink} />
+	<Pins pins={pins} ink={ink} halo={dark ? "#0b0b0f" : "#f6f5f1"} />
+</DitherMap>
 ```
 
 `halo` should be the page background. It outlines pins and labels so they read over the land.
 
 ## 2. The view: map options
 
-These are the same on `new DitherMap(canvas, opts)` and as `<DitherMapView>` props.
+These are props on `<DitherMap>` (from `dither-maps/react`), and options of the `DitherMap` engine class (from `dither-maps`).
 
 - **`home`** is the resting view: `{ zoom, centerLon, centerLat }`.
   - Zoom 1 fits the whole world to cover the box. 2 is twice as close.
@@ -77,7 +80,7 @@ These are the same on `new DitherMap(canvas, opts)` and as `<DitherMapView>` pro
 - **`reducedMotion`**: `"auto"` follows the OS. `true` freezes everything: no drift, planes still, flights jump.
 - **`maxDpr`** defaults to 2. Use 1 for big, cheap backgrounds.
 
-**Moving the camera:**
+**Moving the camera.** In React the simplest way is a `<FitBounds points={…} arcs={…} padding={…} />` child: it refits when what it's given changes. For anything else, get the engine with `useMap()` (inside the map) or the map's `ref`, then:
 
 ```ts
 map.flyTo({ zoom: 4, centerLon: -0.1, centerLat: 51.5 });   // eases, pulling back on long trips
@@ -89,46 +92,44 @@ map.onCamera((c) => …);  // follow the camera, e.g. into the URL
 
 `padding` is space covered by your UI (a sidebar). Framing centers on what's left.
 
-With `RouteMap`, use the `padding`, `focus` (arc ids) and `autoFrame` props instead.
+`<DitherMap camera={…}>` flies there whenever the prop changes.
 
 ## 3. What's drawn on top: layer options
 
-Every layer has `setOptions({...})`, and its constructor takes the same object.
+In React, these are props on the layer's component (`<Arcs width={2} drawIn={0} />`). They're applied live and compared by content. Each class has `setOptions({...})`, and its constructor takes the same object. A component's `ref` is its class instance.
 
-- **`ArcsLayer`**:
+- **`<Arcs>` / `ArcsLayer`**:
   - `color`, `width`, `activeWidth`
   - `drawIn` (seconds; 0 for instant), `waitForCamera`, `hitTolerance`
   - `alpha(arc, highlighted)`, a function for full control of dimming
   - per arc: `color` and `weight` (busier arcs are drawn stronger)
-  - `setHighlight(ids, colors)`
-- **`PinsLayer`**:
+  - `highlight` and `highlightColors` props (`setHighlight(ids, colors)` on the class)
+- **`<Pins>` / `PinsLayer`**:
   - `ink`, `halo` (`null` for none), `font`, `labels`, `pulseSeconds`, `hitTolerance`
   - per pin: `shape`, `size`, `alpha`, `priority` (the lower number wins a label collision), `color`
-- **`FlightsLayer`** (`dither-maps/features`):
+- **`<Flights>` / `FlightsLayer`** (class in `dither-maps/features`):
   - `planeCount`, `planeSpeed` (px/s), `planeScale`, `planeColor`, `trailLength`
   - `routeColor`, `routeAlpha`, `activeRouteAlpha`
   - `airports: { color, size } | false`
   - `sprite`: rows of `#` and `.`, nose up, about 9×9. A ship, a train, a bird…
   - `pace`, `onDepart`, `onArrive`
 
-  Through `<FlightsMap>`, these go in the `flights` prop.
-- **`CountriesLayer`**: `color` (defaults to the land's), `density` (0.85), `alpha`, `fade`, `pickable`, `detail`.
-- **`BeaconsLayer`**: `color`, `ringColor`, `size`, `reach`, `period`, `fade`, `font`, `labelShadow`.
-- **`ScrimLayer`**: `color` (the page background), `strength`, `blur`, `pad`. `track(selector)` sets what it darkens behind.
+- **`<Countries>` / `CountriesLayer`**: `highlight` (names, or a strength per name), `color` (defaults to the land's), `density` (0.85), `alpha`, `fade`, `pickable`, `detail`.
+- **`<Beacons>` / `BeaconsLayer`**: `color`, `ringColor`, `size`, `reach`, `period`, `fade`, `font`, `labelShadow`.
+- **`<Scrim>` / `ScrimLayer`**: `color` (defaults to the map's `background`), `strength`, `blur`, `pad`. `target` is a selector for what it darkens behind (`track(selector)` on the class).
 
 A custom sprite:
 
-```ts
-new FlightsLayer(airports, routes, {
-	sprite: [
-		"....#....",
-		"...###...",
-		"..#####..",
-		"..#####..",
-		"#########",
-		".#######.",
-	],
-});
+```tsx
+const BOAT = [
+	"....#....",
+	"...###...",
+	"..#####..",
+	"..#####..",
+	"#########",
+	".#######.",
+];
+<Flights airports={ports} routes={lanes} sprite={BOAT} />
 ```
 
 Your own land outlines (any TopoJSON with a `land` object): `setLandTopology(topology)` for the coarse set, `setLandTopology(topology, true)` for the detail set. Call it before creating maps.

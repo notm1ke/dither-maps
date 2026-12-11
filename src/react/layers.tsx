@@ -1,0 +1,204 @@
+import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { greatCircle, type LonLat, type Padding } from "../geo";
+import { ArcsLayer, type Arc, type ArcsOptions } from "../layers/arcs";
+import { PinsLayer, type Pin, type PinsOptions } from "../layers/pins";
+import { BeaconsLayer, type Beacon, type BeaconsOptions } from "../features/beacons";
+import { CountriesLayer, type CountriesOptions } from "../features/countries";
+import { FlightsLayer, type Airports, type FlightsOptions, type Route } from "../features/flights";
+import { ScrimLayer, type ScrimOptions } from "../features/scrim";
+import { MapContext, useMap } from "./context";
+import { Layer, type LayerProps } from "./layer";
+import { useLatest } from "./use-latest";
+
+type Handlers = Omit<LayerProps, "layer">;
+
+/** Inline arrays and objects are new on every render: compare them by content. Functions only count by presence. */
+const contentKey = (value: unknown) => JSON.stringify(value, (_key, v) => (typeof v === "function" ? "ƒ" : v));
+
+/** Runs `apply` when `value` changes by content, not by identity. */
+const useContent = <T,>(value: T, apply: (value: T) => void) => {
+	const latest = useLatest({ value, apply });
+	const key = contentKey(value);
+	useEffect(() => {
+		latest.current.apply(latest.current.value);
+	}, [latest, key]);
+};
+
+type AnyFunction = (...args: unknown[]) => unknown;
+
+/**
+ * Keeps a layer's options in step with its props. Function options (an arc's `alpha`, a plane's `pace`) are wrapped so
+ * the layer always calls the latest one without the options being reapplied every render.
+ */
+const useOptions = <O extends object>(layer: { setOptions(opts: Partial<O>): void }, opts: O) => {
+	const latest = useLatest(opts as Record<string, unknown>);
+	useContent(opts as Record<string, unknown>, (current) => {
+		const next: Record<string, unknown> = {};
+		for (const [name, value] of Object.entries(current)) {
+			// the id is fixed when the layer is made; an absent option keeps the layer's default
+			if (name === "id" || value === undefined) continue;
+			next[name] = typeof value === "function" ? (...args: unknown[]) => (latest.current[name] as AnyFunction | undefined)?.(...args) : value;
+		}
+		layer.setOptions(next as Partial<O>);
+	});
+};
+
+export type ArcsProps = Omit<ArcsOptions, "id"> &
+	Handlers & {
+		arcs: Arc[];
+		/** dim every arc but these; `null` shows them evenly */
+		highlight?: string[] | null;
+		/** colors for some highlighted arcs, by arc id */
+		highlightColors?: Record<string, string> | null;
+		/** names the layer in hits; fixed once mounted. Default `"arcs"`. */
+		id?: string;
+	};
+
+/** Great-circle arcs that draw in once the camera lands. The ref is the `ArcsLayer`. */
+export const Arcs = forwardRef<ArcsLayer, ArcsProps>(function Arcs({ arcs, highlight = null, highlightColors = null, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new ArcsLayer(arcs, opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	useContent(arcs, (arcs) => layer.set(arcs));
+	useContent([highlight, highlightColors] as const, ([ids, colors]) => layer.setHighlight(ids, colors));
+	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type PinsProps = Omit<PinsOptions, "id"> &
+	Handlers & {
+		pins: Pin[];
+		/** names the layer in hits; fixed once mounted. Default `"pins"`. */
+		id?: string;
+	};
+
+/** Square pins with labels that make way for each other. The ref is the `PinsLayer` (for `pulse(id)`). */
+export const Pins = forwardRef<PinsLayer, PinsProps>(function Pins({ pins, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new PinsLayer(pins, opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	useContent(pins, (pins) => layer.set(pins));
+	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type FlightsProps = Omit<FlightsOptions, "id"> &
+	Handlers & {
+		airports: Airports;
+		routes: Route[];
+		/** names the layer in hits; fixed once mounted. Default `"flights"`. */
+		id?: string;
+	};
+
+/** Pixel planes flying a network of routes. The ref is the `FlightsLayer`. */
+export const Flights = forwardRef<FlightsLayer, FlightsProps>(function Flights({ airports, routes, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new FlightsLayer(airports, routes, opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	useContent([airports, routes] as const, ([airports, routes]) => layer.set(airports, routes));
+	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type CountriesProps = Omit<CountriesOptions, "id"> &
+	Handlers & {
+		/** the lit countries by name, or a strength (0 to 1) per name; `null` for none */
+		highlight?: string[] | Record<string, number> | null;
+		/** names the layer in hits; fixed once mounted. Default `"countries"`. */
+		id?: string;
+	};
+
+/** Countries lit in the land's own dither. Hovering names the country under the pointer. The ref is the `CountriesLayer`. */
+export const Countries = forwardRef<CountriesLayer, CountriesProps>(function Countries({ highlight = null, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new CountriesLayer(opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	useContent(highlight, (highlight) => layer.set(highlight));
+	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type BeaconsProps = Omit<BeaconsOptions, "id"> &
+	Handlers & {
+		beacons: Beacon[];
+		/** names the layer in hits; fixed once mounted. Default `"beacons"`. */
+		id?: string;
+	};
+
+/** "You are here" markers with a pulsing ring. They fade in and out as they come and go. The ref is the `BeaconsLayer`. */
+export const Beacons = forwardRef<BeaconsLayer, BeaconsProps>(function Beacons({ beacons, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new BeaconsLayer(beacons, opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	useContent(beacons, (beacons) => layer.set(beacons));
+	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type ScrimProps = Omit<ScrimOptions, "id"> & {
+	/** a selector for the content to darken behind, anywhere on the page (default `"[data-map-scrim]"`); `false` for none */
+	target?: string | false;
+	id?: string;
+};
+
+/** A soft darkening behind page content, so text over the map reads. Put it last. Its color defaults to the map's background. */
+export const Scrim = forwardRef<ScrimLayer, ScrimProps>(function Scrim({ target = "[data-map-scrim]", ...opts }, ref) {
+	const { map, background } = useContext(MapContext);
+	const color = opts.color ?? background ?? "#000000";
+	const [layer] = useState(() => new ScrimLayer({ ...opts, color }));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, { ...opts, color });
+	// tracking needs the layer attached, so it waits for the map (and starts again if the map is made anew)
+	useEffect(() => {
+		if (!map || !target) return;
+		return layer.track(target);
+	}, [map, layer, target]);
+	return <Layer layer={layer} />;
+});
+
+export type FitBoundsProps = {
+	/** places to keep in view */
+	points?: LonLat[];
+	/** arcs to keep in view, bulge and all */
+	arcs?: Pick<Arc, "from" | "to">[];
+	/** space over the map that framing should avoid (a floating sidebar), CSS pixels */
+	padding?: Partial<Padding>;
+	/** room around what's framed, CSS pixels */
+	margin?: number;
+	/** closest it will zoom in */
+	maxZoom?: number;
+};
+
+/**
+ * Flies the camera to fit some places or arcs whenever they change, and again if a resize leaves them out of view. With
+ * nothing to fit it goes back home. Draws nothing.
+ */
+export const FitBounds = ({ points, arcs, padding, margin, maxZoom }: FitBoundsProps) => {
+	const map = useMap();
+	const latest = useLatest({ points, arcs, padding, margin, maxZoom });
+	const key = contentKey([points, arcs?.map((arc) => [arc.from, arc.to]), padding, margin, maxZoom]);
+	// whether the camera is on what was framed, across changes: emptied, it goes home only if it had left
+	const framed = useRef(false);
+
+	useEffect(() => {
+		if (!map) return;
+		const frame = () => {
+			const { points = [], arcs = [], padding, margin, maxZoom } = latest.current;
+			const all = [...points, ...arcs.flatMap((arc) => greatCircle(arc.from, arc.to))];
+			if (!all.length) {
+				if (framed.current) map.goHome();
+				framed.current = false;
+				return;
+			}
+			framed.current = true;
+			map.fitBounds(all, { padding, margin, maxZoom });
+		};
+		frame();
+		// a resize can leave it all out of view: frame it again
+		let size = `${map.canvas.clientWidth}x${map.canvas.clientHeight}`;
+		const observer = new ResizeObserver(() => {
+			const next = `${map.canvas.clientWidth}x${map.canvas.clientHeight}`;
+			if (next !== size && framed.current) frame();
+			size = next;
+		});
+		observer.observe(map.canvas);
+		return () => observer.disconnect();
+	}, [map, latest, key]);
+
+	return null;
+};

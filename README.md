@@ -14,91 +14,91 @@ The library was extracted from the maps on m1ke.co and skyfares, and reproduces 
 
 ## Installation
 
-Nothing is published yet. Pack a tarball and depend on it:
-
 ```bash
-cd dither-maps && bun install && bun run pack    # writes dither-maps.tgz
+bun install dither-maps
 ```
 
-```jsonc
-// your app's package.json
-"dependencies": { "dither-maps": "file:../dither-maps/dither-maps.tgz" }
-```
-
-After changing the library, run `bun run pack` again, then `bun install --force` in the app.
+React is an optional peer: only `dither-maps/react` needs it.
 
 ## Usage
 
 ```tsx
-import { DitherMap, ArcsLayer, PinsLayer, attachInteraction } from 'dither-maps';
-import { BeaconsLayer, CountriesLayer, countryFocus } from 'dither-maps/features';
-import { DitherMapView, FlightsMap, RouteMap } from 'dither-maps/react';
+import { Arcs, Beacons, Countries, DitherMap, FitBounds, Flights, Layer, Pins, Scrim, heroHome, useMap } from 'dither-maps/react';
 import { renderStaticSvg } from 'dither-maps/static';
 
-// A route map (skyfares). It flies to fit the arcs, which draw in once it lands.
-<RouteMap
-    pins={[
-        { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64, role: 'origin' },
-        { id: 'LHR', label: 'LHR', lon: -0.45, lat: 51.47, role: 'destination' },
-    ]}
-    arcs={[{ id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] }]}
-    colors={{ land: '#86a8ec', ink: '#eef3ff', halo: '#0b0b0f' }}
-    highlight={hovered ? [hovered] : null}
-    onHoverArc={setHovered}
-    interactive               // drag to pan, wheel to zoom
-    padding={{ left: 380 }}   // a sidebar covers this much; framing avoids it
-    style={{ height: 480 }}
-/>
+// A map is a <DitherMap> with layers inside it. Layers draw in the order you write them, later on top.
+<DitherMap mapStyle="quiet" interactive style={{ height: 480 }}>
+    <Arcs
+        arcs={[{ id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] }]}   // [lon, lat]
+        color="#eef3ff"
+        highlight={hovered ? [hovered] : null}
+        onHover={setHovered}                     // the hovered arc's id, or null
+    />
+    <Pins
+        pins={[
+            { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64 },
+            { id: 'LHR', label: 'LHR', lon: -0.45, lat: 51.47, shape: 'outline' },
+        ]}
+        ink="#eef3ff"
+        halo="#0b0b0f"                           // the page background, so labels read over the land
+    />
+    <FitBounds arcs={arcs} padding={{ left: 380 }} />   // fly to fit them, avoiding a sidebar
+</DitherMap>
 
-// A hero background with pixel planes flying your routes (m1ke.co)
-<FlightsMap
-    airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], NRT: [140.39, 35.77] }}
-    routes={[{ from: 'SFO', to: 'JFK', count: 8 }, { from: 'NRT', to: 'SFO' }]}
-    scrim="[data-map-scrim]"  // darkens the map behind these elements
-    style={{ position: 'absolute', inset: 0 }}
-/>
+// A hero background with pixel planes flying your routes, darkened behind the headline
+<section style={{ position: 'relative', height: '100vh' }}>
+    <DitherMap mapStyle="hero" background="#000" home={heroHome} style={{ position: 'absolute', inset: 0 }}>
+        <Flights airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64] }} routes={[{ from: 'SFO', to: 'JFK', count: 8 }]} />
+        <Scrim target="[data-map-scrim]" />
+    </DitherMap>
+    <h1 data-map-scrim>Hello</h1>
+</section>
 
-// Your own composition: any layers and features, in draw order
-const countries = useMemo(() => new CountriesLayer(), []);
-const beacons = useMemo(() => new BeaconsLayer([{ id: 'home', lon: 8.55, lat: 47.46, label: 'you are here' }]), []);
-const layers = useMemo(() => [countries, beacons], [countries, beacons]);   // keep the array stable
+// Countries that light up, a "you are here" beacon, your own layer, and a control that moves the camera
+<DitherMap interactive style={{ height: 400 }}>
+    <Countries highlight={country ? [country] : null} onHover={setCountry} />
+    <Layer layer={myLayer} />                    // any MapLayer you wrote
+    <Beacons beacons={[{ id: 'home', lon: 8.55, lat: 47.46, label: 'you are here' }]} />
+    <HomeButton />
+</DitherMap>
 
-<DitherMapView
-    ref={mapRef}                                       // the DitherMap, for flying the camera
-    mapStyle={{ landColor: '#c9b8ff', pixelSize: 2 }}  // or 'quiet' | 'hero'
-    home={{ zoom: 1.6, centerLon: 12, centerLat: 48 }}
-    layers={layers}
-    interactive
-    onHover={hit => countries.set(hit?.layer === 'countries' ? [hit.id] : null)}
-    onClick={hit => hit?.layer === 'countries' ? mapRef.current.fitBounds(countryFocus(hit.id)!) : mapRef.current.goHome()}
-    style={{ height: 400 }}
-/>
-
-// No React: the same pieces on a canvas (it sizes itself to its parent)
-let map = new DitherMap(canvas, { style: 'quiet', layers: [new ArcsLayer(arcs), new PinsLayer(pins)] });
-let detach = attachInteraction(map, { onClick: (hit, at) => console.log(hit, at) });
-map.fitBounds([[-74, 40.7], [-0.45, 51.47]], { padding: { left: 300 } });
+function HomeButton() {
+    const map = useMap();                        // the engine, inside any <DitherMap>
+    return <button onClick={() => map?.goHome()}>home</button>;
+}
 
 // An Open Graph image, or any static picture, as an SVG string (no DOM, works in Node)
 let svg = renderStaticSvg({ width: 1200, height: 630, background: '#000', arcs: [{ from: [-122.38, 37.62], to: [-71, 42.36] }] });
 ```
 
+Without React, the same pieces are classes on a canvas:
+
+```ts
+import { ArcsLayer, DitherMap, PinsLayer, attachInteraction } from 'dither-maps';
+
+let map = new DitherMap(canvas, { style: 'quiet', layers: [new ArcsLayer(arcs), new PinsLayer(pins)] });   // sizes itself to the canvas's parent
+let detach = attachInteraction(map, { onClick: (hit, at) => console.log(hit, at) });
+map.fitBounds([[-74, 40.7], [-0.45, 51.47]], { padding: { left: 300 } });
+```
+
 ## Layers and features
 
-Layers draw in the order given, so later ones are on top. Each one has `set(...)` for its data and `setOptions(...)` for its look. Its `id` names it in hit results (`{ layer, id }`).
+Every layer is a React component and a class. The component's props are the class's data and options. Props are compared by content, so inline arrays are fine. A layer's `ref` is its class instance, for methods like `pulse(id)`. `onHover(id)` and `onClick(id)` report the items in that layer.
 
-| | import from | what it draws |
-|---|---|---|
-| `ArcsLayer` | `dither-maps` | Great-circle arcs. They draw in after a camera flight, can be highlighted and recolored, and are hit by line distance. `points(ids)` returns their points for `fitBounds`. |
-| `PinsLayer` | `dither-maps` | Square or outline pins. Colliding labels are dropped by priority. `pulse(id)` flashes a ring once. |
-| `FlightsLayer` | `dither-maps/features` | Routes between airports. Pixel planes fly them, weighted by `√count`, with trails. Airports pulse on departure and arrival. Planes freeze mid-flight under reduced motion. |
-| `CountriesLayer` | `dither-maps/features` | Countries lit with a denser dither on the land's own pixel grid. Highlights fade in and out. Hits return the country's name. |
-| `BeaconsLayer` | `dither-maps/features` | "You are here" markers: a pulsing ring and a label. They fade in and out. |
-| `ScrimLayer` | `dither-maps/features` | A soft darkening behind page content so text reads over the map. Put it last. |
+| component | class | import class from | what it draws |
+|---|---|---|---|
+| `<Arcs>` | `ArcsLayer` | `dither-maps` | Great-circle arcs. They draw in after a camera flight, can be highlighted and recolored, and are hit by line distance. |
+| `<Pins>` | `PinsLayer` | `dither-maps` | Square or outline pins. Colliding labels are dropped by priority. `pulse(id)` flashes a ring once. |
+| `<Flights>` | `FlightsLayer` | `dither-maps/features` | Routes between airports. Pixel planes fly them, weighted by `√count`, with trails. Airports pulse on departure and arrival. |
+| `<Countries>` | `CountriesLayer` | `dither-maps/features` | Countries lit with a denser dither on the land's own pixel grid. Highlights fade in and out. Hits return the country's name. |
+| `<Beacons>` | `BeaconsLayer` | `dither-maps/features` | "You are here" markers: a pulsing ring and a label. They fade in and out. |
+| `<Scrim>` | `ScrimLayer` | `dither-maps/features` | A soft darkening behind page content (`target`, a selector) so text reads over the map. Put it last. |
+| `<Layer layer={…}>` | any `MapLayer` | | Your own layer. |
+| `<FitBounds>` | | | Draws nothing. Flies to fit `points` or `arcs` whenever they change, and again after a resize. |
 
 `countryAt(lon, lat)` and `countryFocus(name)` come with the countries feature.
 
-To write your own, implement `MapLayer`: `draw(ctx, state)`, plus optionally `update`, `hitTest`, `attach` and `detach`. The steps are in [.agents/skills/dither-maps-addons](./.agents/skills/dither-maps-addons/SKILL.md).
+To write your own layer, implement `MapLayer`: `draw(ctx, state)`, plus optionally `update`, `hitTest`, `attach` and `detach`. In React, wrap it in a component that renders `<Layer layer={…} />`. The steps are in [.agents/skills/dither-maps-addons](./.agents/skills/dither-maps-addons/SKILL.md).
 
 ## Customizing
 
@@ -115,7 +115,7 @@ To write your own, implement `MapLayer`: `draw(ctx, state)`, plus optionally `up
 | `pixelSize` | CSS pixels per dither pixel |
 | `bayer` | 2, 4 or 8: the dither matrix |
 
-Map options:
+`<DitherMap>` props (also the options of the `DitherMap` class):
 
 | option | what it does |
 |---|---|
@@ -126,17 +126,16 @@ Map options:
 | `detail` | Load the 1:50m coastline when zoomed in. |
 | `reducedMotion` | Follows the OS by default. |
 
-Camera methods: `flyTo`, `jumpTo`, `fitBounds`, `goHome`, `panBy`, `zoomAt` and `onCamera`. Recipes for themes, light backgrounds, chunky retro pixels and more are in [.agents/skills/dither-maps-customize](./.agents/skills/dither-maps-customize/SKILL.md).
+`<DitherMap>` also takes `interactive`, `camera` (fly there whenever it changes), and `onHover` / `onClick` for hits in any layer. Its `ref`, and `useMap()` inside it, give the engine (type `DitherMapInstance`), with the camera methods `flyTo`, `jumpTo`, `fitBounds`, `goHome`, `panBy`, `zoomAt` and `onCamera`. Recipes for themes, light backgrounds, chunky retro pixels and more are in [.agents/skills/dither-maps-customize](./.agents/skills/dither-maps-customize/SKILL.md).
 
 ## Heads up
 
-- **The map sizes itself to the canvas's parent.** Give that element a height, and make the canvas `width: 100%; height: 100%`. The React components do this for you.
-- **Keep layer arrays stable** (`useMemo`). A new array swaps the layers.
-- **`dither-maps/react` is client-only.** It ships with `"use client"`.
-- **Depend on the tarball, not the folder.** Next's Turbopack refuses a symlink that leads outside the app, and the folder brings a second copy of React.
+- **The map fills its box.** Give `<DitherMap>` a height, or `position: absolute; inset: 0` inside a sized parent. Without React, the canvas sizes itself to its parent.
+- **`dither-maps/react` is client-only** and ships with `"use client"`. You can compose `<DitherMap>` and its layers in a server component, as long as every prop is plain data. Function props (`home={heroHome}`, `onHover`, an arc's `alpha`) need a client component.
+- **A layer's `id` names it in hits** (`{ layer, id }`). Two of the same kind on one map need different `id`s.
 - **The Bayer dots stay fixed to the screen while the noise patches move with the world.** That's on purpose. A dot pattern that moves with a drag flips most of its pixels every frame, which is a flicker.
 - **The world-atlas outlines are bundled.** The 1:110m ones are inline. The 1:50m ones are lazy chunks of about 0.5 MB each, loaded only after zooming in. The only runtime dependencies are `d3-geo` and `topojson-client`.
-- **Agents working in an app that depends on dither-maps** can read the skills in `node_modules/dither-maps/.agents/skills`.
+- **Agents working in an app that uses dither-maps** can read the skills in `node_modules/dither-maps/.agents/skills`.
 
 ## Contributing
 
@@ -147,10 +146,11 @@ bun run build
 bun run demo        # a playground at demo/ with both presets, GPU vs CPU, every feature
 bun run shoot http://localhost:5173 ./out   # headless screenshots and renderer checks, with the demo running
 bunx react-doctor@latest . --yes
+bun run pack        # dither-maps.tgz, to try a build in an app before publishing ("dither-maps": "file:…/dither-maps.tgz")
 ```
 
 New add-ons go in `src/features/<name>/`. See [AGENTS.md](./AGENTS.md).
 
 ## License
 
-No license has been chosen yet.
+[MPL-2.0](./LICENSE.txt)

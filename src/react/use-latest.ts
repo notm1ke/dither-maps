@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 // a layout effect warns during server rendering in React 18; there's nothing to do there anyway
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+export const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
  * A ref that always holds the latest value, for listeners bound once (pointer handlers, the map's own callbacks).

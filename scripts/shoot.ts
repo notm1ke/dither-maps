@@ -28,6 +28,18 @@ const report = await page.evaluate(() =>
 );
 console.log(JSON.stringify(report, null, 1));
 
+// draw order follows the JSX, with one layer each (StrictMode mounts twice)
+const order = () => page.evaluate(() => Object.fromEntries(Object.entries(window.maps).map(([name, map]) => [name, map.layers.map((l) => l.id).join(" < ")])));
+console.log("layers", JSON.stringify(await order(), null, 1));
+const rings = page.getByTestId("countries-gpu-rings");
+await rings.scrollIntoViewIfNeeded();
+await rings.click();
+await page.waitForTimeout(100);
+console.log("rings off:", (await order())["countries-gpu"]);
+await rings.click();
+await page.waitForTimeout(100);
+console.log("rings on again:", (await order())["countries-gpu"]);
+
 await page.screenshot({ path: `${out}/full.png`, fullPage: true });
 await page.getByTestId("hero").screenshot({ path: `${out}/hero.png` });
 await page.getByTestId("route").screenshot({ path: `${out}/route.png` });
@@ -68,6 +80,21 @@ await page.mouse.wheel(0, -600);
 await page.waitForTimeout(400);
 console.log("route camera after drag+zoom", JSON.stringify(await page.evaluate(() => window.maps.route.camera)));
 await route.screenshot({ path: `${out}/route-zoomed.png` });
+
+// a new trip: FitBounds flies to it, and the arcs draw in after
+await page.getByRole("button", { name: "SFO → LHR" }).click();
+await page.waitForTimeout(2500);
+console.log("route camera for SFO → LHR", JSON.stringify(await page.evaluate(() => window.maps.route.camera)));
+await route.screenshot({ path: `${out}/route-trip.png` });
+
+// at rest (a still preset, nothing moving), the map stops drawing: its clock holds
+await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2);
+await page.mouse.move(rb.x + 5, rb.y + 5, { steps: 6 });
+await page.waitForTimeout(800);
+const before = await page.evaluate(() => window.maps.route.clock);
+await page.waitForTimeout(1000);
+const after = await page.evaluate(() => window.maps.route.clock);
+console.log("route idle:", before === after, before, after);
 
 for (const id of ["light", "retro"]) {
 	await page.getByTestId(id).scrollIntoViewIfNeeded();

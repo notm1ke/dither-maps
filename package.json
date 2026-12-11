@@ -1,6 +1,7 @@
 {
   "name": "dither-maps",
   "version": "0.1.0",
+  "license": "MPL-2.0",
   "description": "Dithered world maps on canvas: WebGL ordered-dither land, great-circle arcs, pins, planes, country highlights, and static SVG for OG images.",
   "type": "module",
   "sideEffects": false,
@@ -8,7 +9,7 @@
     "dist",
     "README.md",
     "AGENTS.md",
-    ".agents"
+    ".agents/skills/dither-maps-*"
   ],
   "exports": {
     ".": {

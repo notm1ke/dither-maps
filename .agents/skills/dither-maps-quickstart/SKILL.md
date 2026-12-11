@@ -5,100 +5,118 @@ description: Add a dithered world map to an app with dither-maps. Use for "add a
 
 # Put a dither-maps map in an app
 
-The goal is a map that renders, sized correctly, in as few lines as possible. Start from whichever of these is closest:
+The goal is a map that renders, sized correctly, in as few lines as possible.
 
-| the app wants | use |
+In React, a map is a `<DitherMap>` with layer components inside it. Layers draw in the order they're written, later on top:
+
+| the app wants | children of `<DitherMap>` (all from `dither-maps/react`) |
 |---|---|
-| places and routes between them, maybe clickable (a trip, a search) | `<RouteMap>` from `dither-maps/react` |
-| a decorative background with planes flying routes | `<FlightsMap>` from `dither-maps/react` |
-| anything else, or a mix (countries, beacons, your own layer) | `<DitherMapView layers={…}>` from `dither-maps/react` |
-| no React | `new DitherMap(canvas, …)` from `dither-maps` |
-| a static picture (OG image, email) | `renderStaticSvg` or `staticLandPath` from `dither-maps/static` |
+| places and routes between them (a trip, a search) | `<Arcs>`, `<Pins>`, `<FitBounds>` |
+| a decorative background with planes flying routes | `<Flights>`, `<Scrim>` |
+| countries that light up on hover or click | `<Countries>` |
+| a "you are here" marker | `<Beacons>` |
+| something none of these draw | `<Layer layer={…}>` (see the `dither-maps-addons` skill) |
+
+Without React, use `new DitherMap(canvas, { layers: [...] })` from `dither-maps` with the layer classes. For a static picture (OG image, email), use `renderStaticSvg` or `staticLandPath` from `dither-maps/static`.
 
 ## 1. Install
 
-dither-maps isn't published. Depend on a packed tarball of the library folder (usually a sibling, `../dither-maps`):
-
 ```bash
-(cd ../dither-maps && bun install && bun run pack)   # writes ../dither-maps/dither-maps.tgz
+bun install dither-maps
 ```
-
-```jsonc
-"dependencies": { "dither-maps": "file:../dither-maps/dither-maps.tgz" }
-```
-
-Then install with the app's package manager. Don't use `file:../dither-maps` (the folder). Next's Turbopack rejects the symlink, and the folder's dev copy of React gives "Invalid hook call".
 
 ## 2. The smallest examples
 
-**React, places and a route:**
+**Places and a route:**
 
 ```tsx
 "use client";
-import { RouteMap } from "dither-maps/react";
+import { Arcs, DitherMap, FitBounds, Pins } from "dither-maps/react";
 
 const JFK: [number, number] = [-73.78, 40.64]; // [lon, lat]: longitude first, everywhere
 const LHR: [number, number] = [-0.45, 51.47];
+const arcs = [{ id: "JFK-LHR", from: JFK, to: LHR }];
 
 export function TripMap() {
 	return (
-		<RouteMap
-			pins={[
-				{ id: "JFK", label: "JFK", lon: JFK[0], lat: JFK[1], role: "origin" },
-				{ id: "LHR", label: "LHR", lon: LHR[0], lat: LHR[1], role: "destination" },
-			]}
-			arcs={[{ id: "JFK-LHR", from: JFK, to: LHR }]}
-			colors={{ land: "#86a8ec", ink: "#ffffff", halo: "#000000" }}
-			style={{ height: 400 }}
-		/>
+		<DitherMap mapStyle={{ landColor: "#86a8ec" }} style={{ height: 400 }}>
+			<Arcs arcs={arcs} color="#ffffff" />
+			<Pins
+				pins={[
+					{ id: "JFK", label: "JFK", lon: JFK[0], lat: JFK[1] },
+					{ id: "LHR", label: "LHR", lon: LHR[0], lat: LHR[1], shape: "outline" },
+				]}
+				ink="#ffffff"
+				halo="#000000"
+			/>
+			<FitBounds arcs={arcs} />
+		</DitherMap>
 	);
 }
 ```
 
-**React, a background with planes.** Put a `data-map-scrim` on the text you want darkened behind:
+Hover and click are per layer. Add `interactive` to the map to allow drag and zoom:
+
+```tsx
+const [hovered, setHovered] = useState<string | null>(null);
+<DitherMap interactive …>
+	<Arcs arcs={arcs} highlight={hovered ? [hovered] : null} onHover={setHovered} onClick={(id) => open(id)} />
+```
+
+**A background with planes.** Put `data-map-scrim` on the text that should be darkened behind:
 
 ```tsx
 "use client";
-import { FlightsMap } from "dither-maps/react";
+import { DitherMap, Flights, Scrim, heroHome } from "dither-maps/react";
 
 export function Hero() {
 	return (
 		<section style={{ position: "relative", height: "100vh" }}>
-			<FlightsMap
-				airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], NRT: [140.39, 35.77] }}
-				routes={[{ from: "SFO", to: "JFK", count: 5 }, { from: "NRT", to: "SFO" }]}
-				style={{ position: "absolute", inset: 0 }}
-			/>
+			<DitherMap mapStyle="hero" background="#000000" home={heroHome} style={{ position: "absolute", inset: 0 }}>
+				<Flights
+					airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], NRT: [140.39, 35.77] }}
+					routes={[{ from: "SFO", to: "JFK", count: 5 }, { from: "NRT", to: "SFO" }]}
+				/>
+				<Scrim target="[data-map-scrim]" />
+			</DitherMap>
 			<h1 data-map-scrim style={{ position: "relative" }}>Hello</h1>
 		</section>
 	);
 }
 ```
 
-**React, your own layers:**
+**Countries, a beacon, and a button that moves the camera.** `useMap()` works anywhere inside `<DitherMap>`. The map's `ref` gives the same engine:
 
 ```tsx
 "use client";
-import { useMemo, useRef } from "react";
-import { PinsLayer, type DitherMap } from "dither-maps";
-import { CountriesLayer } from "dither-maps/features";
-import { DitherMapView } from "dither-maps/react";
+import { useState } from "react";
+import { countryFocus } from "dither-maps/features";
+import { Beacons, Countries, DitherMap, useMap } from "dither-maps/react";
+
+function HomeButton() {
+	const map = useMap();
+	return <button style={{ position: "absolute", top: 8, right: 8 }} onClick={() => map?.goHome()}>home</button>;
+}
+
+function ClickToZoom() {
+	const map = useMap();
+	const [country, setCountry] = useState<string | null>(null);
+	return (
+		<Countries
+			highlight={country ? [country] : null}
+			onHover={setCountry}
+			onClick={(name) => map?.fitBounds(countryFocus(name) ?? [], { margin: 40 })}
+		/>
+	);
+}
 
 export function Explorer() {
-	const map = useRef<DitherMap>(null);
-	const countries = useMemo(() => new CountriesLayer(), []);
-	const pins = useMemo(() => new PinsLayer([{ id: "home", lon: -71.06, lat: 42.36, label: "Boston" }]), []);
-	const layers = useMemo(() => [countries, pins], [countries, pins]); // stable, or every render swaps the layers
-
 	return (
-		<DitherMapView
-			ref={map}
-			mapStyle="quiet"
-			layers={layers}
-			interactive
-			onHover={(hit) => countries.set(hit?.layer === "countries" ? [hit.id] : null)}
-			style={{ height: 420 }}
-		/>
+		<DitherMap interactive style={{ height: 420 }}>
+			<ClickToZoom />
+			<Beacons beacons={[{ id: "home", lon: -71.06, lat: 42.36, label: "you are here" }]} />
+			<HomeButton />
+		</DitherMap>
 	);
 }
 ```
@@ -117,20 +135,22 @@ const detach = attachInteraction(map, { onClick: (hit, at) => console.log(hit, a
 // cleanup: detach(); map.destroy();
 ```
 
-**OG image (Next `opengraph-image.tsx`)**: use `staticLayout`, `staticLandPath`, `staticArcPath` and `staticPlane` as `<path d>` inside `ImageResponse`. There's a full example in the README. It runs on the server with no DOM.
+**OG image (Next `opengraph-image.tsx`)**: put `staticLayout`, `staticLandPath`, `staticArcPath` and `staticPlane` in `<path d>` elements inside `ImageResponse`. It runs on the server with no DOM.
 
 ## 3. Things that commonly go wrong
 
-- **The map is blank or 0×0.** The container has no height. Give the component a height or `position:absolute; inset:0` inside a sized parent.
-- **"document is not defined" during SSR.** The component isn't inside a `"use client"` file, or a layer was made at module scope. Make layers inside the component (`useMemo` or `useState(() => new …)`).
-- **The map flickers or resets on every render.** The `layers` array or `mapStyle` object is new each render. `useMemo` the layers. `mapStyle` is compared by value, so inline objects are fine there.
+- **The map is blank or 0×0.** `<DitherMap>` has no height. Give it one, or `position:absolute; inset:0` inside a sized parent.
+- **"Functions cannot be passed directly to Client Components".** A server component passed a function prop: `home={heroHome}`, `onHover`, `onClick`, or an arc's `alpha`. Move that part into a `"use client"` file. Plain data props are fine from the server.
+- **"a layer must be inside \<DitherMap\>".** A layer component was rendered outside a map.
 - **The map is in the wrong place.** Coordinates are `[lon, lat]`, not `[lat, lon]`.
-- **Labels are unreadable.** Set `colors.halo` (RouteMap) or `halo` (PinsLayer) to the page background.
+- **Labels are unreadable.** Set `halo` on `<Pins>` to the page background.
+- **A hover reports the wrong layer.** Two layers of the same kind share a default `id`. Give one an `id` prop (the console warns about this).
+- **Constructing layers.** With React you don't construct layers. If you do (for `<Layer>`), use `useState(() => new MyLayer())`, never `new MyLayer()` on every render.
 
 ## 4. Check it
 
 1. Build the app (`next build` or similar). It must pass, since server prerendering imports the package.
 2. Open the page. You should see dithered land, not a blank box. If you can't open a browser, take a screenshot with Playwright and look at it.
-3. In the console, `map.rendererKind` should be `"gpu"`. `"cpu"` means WebGL2 isn't available: it still works, just more slowly.
+3. In the console, the engine's `rendererKind` should be `"gpu"`. `"cpu"` means WebGL2 isn't available: it still works, just more slowly. The engine's `layers` lists the layers in draw order.
 
 To change the look next, read the `dither-maps-customize` skill. To draw something new on the map, read `dither-maps-addons`.
