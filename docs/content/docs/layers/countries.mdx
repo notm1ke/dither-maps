@@ -1,0 +1,52 @@
+---
+title: Countries
+description: Countries lit up in the land's own dither, on hover, click or from data.
+---
+
+import { story } from '@/components/stories/countries.story';
+
+<story.WithControl />
+
+## Usage
+
+Hovering reports the country's name:
+
+```tsx twoslash
+'use client';
+import { useState } from 'react';
+import { Countries, DitherMap } from 'dither-maps/react';
+
+export function Explorer() {
+  const [country, setCountry] = useState<string | null>(null);
+  return (
+    <DitherMap interactive style={{ height: 400 }}>
+      <Countries highlight={country ? [country] : null} onHover={setCountry} />
+    </DitherMap>
+  );
+}
+```
+
+`highlight` also takes a strength per name, from 0 to 1, for a choropleth: `{ Japan: 1, Brazil: 0.4 }`.
+
+## Flying to a Country
+
+`countryFocus(name)` returns the points of a country without its far-flung islands, so the camera frames the mainland. Call it from a component inside the map, where `useMap()` gives the engine:
+
+```tsx twoslash
+'use client';
+import { countryFocus } from 'dither-maps/features';
+import { Countries, useMap } from 'dither-maps/react';
+
+export function ClickToZoom() {
+  const map = useMap();
+  return <Countries onClick={(name) => map?.fitBounds(countryFocus(name) ?? [], { margin: 40 })} />;
+}
+```
+
+`countryAt(lon, lat)` names the country at a point, with no map at all.
+
+Finer outlines load once the map is zoomed in, about 1 MB. Set `detail={false}` to never load them.
+
+## Props
+
+<auto-type-table path="../types.ts" name="CountriesProps" />

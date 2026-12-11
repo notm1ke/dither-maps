@@ -1,0 +1,37 @@
+---
+title: Without React
+description: Use the engine and the layer classes on a canvas directly.
+---
+
+The engine sizes itself to the canvas's parent, so give the parent a size and the canvas `width: 100%; height: 100%`:
+
+```ts twoslash
+import { ArcsLayer, DitherMap, PinsLayer, attachInteraction } from 'dither-maps';
+import { CountriesLayer } from 'dither-maps/features';
+
+const canvas = document.querySelector('canvas')!;
+const countries = new CountriesLayer();
+const map = new DitherMap(canvas, {
+  style: 'quiet',
+  layers: [
+    countries,
+    new ArcsLayer([{ id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] }]),
+    new PinsLayer([{ id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64 }]),
+  ],
+});
+
+// drag to pan, wheel to zoom, and hits from every layer
+const detach = attachInteraction(map, {
+  onHover: (hit) => countries.set(hit?.layer === 'countries' ? [hit.id] : null),
+});
+
+map.fitBounds([[-73.78, 40.64], [-0.45, 51.47]], { padding: { left: 300 } });
+
+// when the map goes away
+detach();
+map.destroy();
+```
+
+- Every layer class has `set(...)` for its data and `setOptions(...)` for its look. Its constructor takes both.
+- `map.setLayers([...])` replaces the layers in order; `addLayer` and `removeLayer` change one.
+- `attachInteraction` returns a function that removes its listeners.

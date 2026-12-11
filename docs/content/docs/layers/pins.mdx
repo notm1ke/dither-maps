@@ -1,0 +1,44 @@
+---
+title: Pins
+description: Square pins with labels that make way for each other.
+---
+
+import { story } from '@/components/stories/pins.story';
+
+<story.WithControl />
+
+## Usage
+
+```tsx twoslash
+'use client';
+import { useRef } from 'react';
+import type { PinsLayer } from 'dither-maps';
+import { DitherMap, Pins } from 'dither-maps/react';
+
+export function Airports() {
+  const pins = useRef<PinsLayer>(null);
+  return (
+    <DitherMap interactive style={{ height: 400 }}>
+      <Pins
+        ref={pins}
+        pins={[
+          { id: 'SFO', label: 'SFO', lon: -122.38, lat: 37.62, priority: 0 },
+          { id: 'LAX', label: 'LAX', lon: -118.41, lat: 33.94, priority: 1 },
+        ]}
+        ink="#ffffff"
+        halo="#000000"
+        onClick={(id) => pins.current?.pulse(id)}
+      />
+    </DitherMap>
+  );
+}
+```
+
+- When labels collide, the pin with the lower `priority` keeps its label.
+- `halo` draws a ring around pins and labels in the page background, so they read over the land and arcs. `null` turns it off.
+- `pulse(id)` on the `ref` flashes a ring once.
+- Each pin can set its own `shape`, `size`, `alpha` and `color`.
+
+## Props
+
+<auto-type-table path="../types.ts" name="PinsProps" />

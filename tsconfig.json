@@ -19,5 +19,5 @@
       "dither-maps/*": ["./src/*", "./src/*/index.ts"]
     }
   },
-  "include": ["src", "test", "demo/src", "scripts", "tsdown.config.ts", "vitest.config.ts"]
+  "include": ["src", "test", "scripts", "tsdown.config.ts", "vitest.config.ts"]
 }

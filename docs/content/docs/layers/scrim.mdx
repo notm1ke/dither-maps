@@ -1,0 +1,36 @@
+---
+title: Scrim
+description: A soft darkening behind page content, so text over the map reads.
+---
+
+import { story } from '@/components/stories/scrim.story';
+
+<story.WithControl />
+
+## Usage
+
+Mark the content with an attribute, and put `<Scrim>` last so it dims planes and arcs too:
+
+```tsx twoslash
+'use client';
+import { DitherMap, Flights, Scrim } from 'dither-maps/react';
+
+export function Hero() {
+  return (
+    <section style={{ position: 'relative', height: '100vh' }}>
+      <DitherMap mapStyle="hero" background="#000000" style={{ position: 'absolute', inset: 0 }}>
+        <Flights airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64] }} routes={[{ from: 'SFO', to: 'JFK' }]} />
+        <Scrim target="[data-map-scrim]" />
+      </DitherMap>
+      <h1 data-map-scrim style={{ position: 'relative' }}>Hello</h1>
+    </section>
+  );
+}
+```
+
+- `target` is a selector anywhere on the page. The scrim follows the elements as they and the map resize.
+- Its color defaults to the map's `background`.
+
+## Props
+
+<auto-type-table path="../types.ts" name="ScrimProps" />

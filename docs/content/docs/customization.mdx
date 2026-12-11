@@ -1,0 +1,93 @@
+---
+title: Customization
+description: Change the land's look, the view, and the colors for light and dark pages.
+---
+
+import { story } from '@/components/stories/style.story';
+
+<story.WithControl />
+
+## Styles
+
+`mapStyle` takes a preset name, or overrides on the quiet preset. Changes apply live:
+
+```tsx
+<DitherMap mapStyle="hero" />
+<DitherMap mapStyle={{ landColor: '#7dff9b', pixelSize: 4, bayer: 4 }} />
+```
+
+| Preset | Look |
+| --- | --- |
+| `quiet` | Soft blue-gray, still, 2px pixels. Sits behind content |
+| `hero` | Lavender, drifting patches, sea speckle, 1px pixels. A background to look at |
+
+`HERO_STYLE` and `QUIET_STYLE` from `dither-maps` are their values, to copy and change: `{ ...HERO_STYLE, landColor: '#7dd3fc' }`.
+
+<auto-type-table path="./types.ts" name="DitherStyle" />
+
+### Recipes
+
+```ts
+// a light page: dark land at low alpha
+{ landColor: '#4a5d86', landAlpha: 0.38, landDensity: 0.5, pixelSize: 2 }
+
+// chunky retro terminal on a near-black page
+{ landColor: '#7dff9b', landAlpha: 0.7, landDensity: 0.6, oceanDensity: 0, pixelSize: 4, bayer: 4, blur: 1, noiseAmount: 0.35, noiseSpeed: 0.2 }
+
+// calm and still: a backdrop that never moves
+{ noiseAmount: 0.15, noiseSpeed: 0, landAlpha: 0.25 }
+```
+
+With `bayer` at 4 or 8, keep `oceanDensity` at 0: the speckle turns into a regular grid of dots.
+
+## Light and Dark Pages
+
+The library has no theme dependency. Pass the colors for each theme:
+
+```tsx twoslash
+'use client';
+import type { Arc, Pin } from 'dither-maps';
+import { Arcs, DitherMap, Pins } from 'dither-maps/react';
+
+export function ThemedMap({ dark, arcs, pins }: { dark: boolean; arcs: Arc[]; pins: Pin[] }) {
+  const ink = dark ? '#eef3ff' : '#1d2333';
+  return (
+    <DitherMap mapStyle={{ landColor: dark ? '#86a8ec' : '#4a5d86', landAlpha: dark ? 0.3 : 0.38 }} style={{ height: 400 }}>
+      <Arcs arcs={arcs} color={ink} />
+      <Pins pins={pins} ink={ink} halo={dark ? '#0b0b0f' : '#f6f5f1'} />
+    </DitherMap>
+  );
+}
+```
+
+`halo` is the page background. `background` on the map is `null` by default, so the page shows through.
+
+## The View
+
+- `home` is the resting view, and what the noise is anchored to. Pass a function of the box's size to give phones their own view, like `heroHome`.
+- `minZoom` and `maxZoom` default to 1 and 40. Raise `minZoom` to keep people in a region.
+- `camera` flies there whenever it changes.
+
+For anything else, get the engine from the `ref`, or from `useMap()` in a component inside the map:
+
+```ts
+map.flyTo({ zoom: 4, centerLon: -0.1, centerLat: 51.5 }); // eases, pulling back on long trips
+map.fitBounds(points, { padding: { left: 380 }, margin: 60, maxZoom: 8 });
+map.jumpTo(camera); // no animation
+map.goHome();
+map.onCamera((camera) => {}); // follow the camera, into the URL say
+```
+
+<auto-type-table path="./types.ts" name="DitherMapProps" />
+
+## Performance
+
+In order of impact:
+
+1. `noiseSpeed: 0`: with nothing moving, the map draws only when something changes.
+2. A bigger `pixelSize`: the cost grows with the number of pixels.
+3. `maxDpr={1}` for large backgrounds.
+4. Fewer planes.
+5. `detail={false}`, so the 1:50m coastline never loads.
+
+Maps that are scrolled out of view pause, and every map on the page shares one WebGL context.

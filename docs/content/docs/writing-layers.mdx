@@ -1,0 +1,125 @@
+---
+title: Writing Your Own Layers
+description: Draw anything else on top of the map, as a class and a React component.
+---
+
+import { story } from '@/components/stories/range-rings.story';
+
+A layer is an object with a `draw` method, called in its place in the draw order every frame the map draws. This page builds the range rings below, which grow in when added.
+
+<story.WithControl />
+
+## The Contract
+
+<auto-type-table path="./types.ts" name="MapLayer" />
+
+Each frame gets a `FrameState`:
+
+<auto-type-table path="./types.ts" name="FrameState" />
+
+- **Ask for frames.** The map draws only when something changes. Call `map.invalidate()` after a data change, and return `true` from `update` while animating. A layer that always returns `true` keeps the map at 60 fps.
+- **Respect reduced motion.** When `frozen`, jump to the end state and return `false`.
+- **Pixels.** `draw` gets a context scaled to CSS pixels. To place things on whole device pixels, reset the transform and multiply by `layout.dpr`.
+- **The antimeridian.** `layout.project` doesn't wrap longitude. Draw anything near ±180° in each world copy with `forEachWorldCopy`, or it shows on one side only.
+
+## The Class
+
+```ts title="range-rings-layer.ts"
+import { forEachWorldCopy, type DitherMap, type FrameState, type LonLat, type MapLayer } from 'dither-maps';
+
+export type RangeRing = { id: string; center: LonLat; km: number };
+
+export class RangeRingsLayer implements MapLayer {
+  readonly id = 'range-rings';
+  private map: DitherMap | null = null;
+  private rings: Array<RangeRing & { points: LonLat[]; grown: number }> = [];
+
+  attach(map: DitherMap) {
+    this.map = map;
+  }
+
+  detach() {
+    this.map = null;
+  }
+
+  set(rings: RangeRing[]) {
+    // work out the geography once per change, not every frame
+    this.rings = rings.map((ring) => ({ ...ring, points: circle(ring.center, ring.km), grown: 0 }));
+    this.map?.invalidate();
+  }
+
+  update(state: FrameState) {
+    let growing = false;
+    for (const ring of this.rings) {
+      ring.grown = state.frozen ? 1 : Math.min(1, ring.grown + state.dt / 0.6);
+      if (ring.grown < 1) growing = true;
+    }
+    return growing; // false once settled, so the map can rest
+  }
+
+  draw(ctx: CanvasRenderingContext2D, { layout }: FrameState) {
+    for (const ring of this.rings) {
+      const [cx] = layout.project(ring.center[0], ring.center[1]);
+      forEachWorldCopy(layout, cx, layout.width, (x) => {
+        ctx.beginPath();
+        ring.points.forEach(([lon, lat], i) => {
+          const [px, py] = layout.project(lon, lat);
+          if (i === 0) ctx.moveTo(px + x - cx, py);
+          else ctx.lineTo(px + x - cx, py);
+        });
+        ctx.stroke();
+      });
+    }
+  }
+
+  hitTest(x: number, y: number, { layout }: FrameState) {
+    const at = layout.unproject(x, y);
+    if (!at) return null;
+    return this.rings.find((ring) => distanceKm(ring.center, at) <= ring.km)?.id ?? null;
+  }
+}
+```
+
+`circle` and `distanceKm` are spherical geometry; the complete, tested version is `test/fixtures/range-rings-layer.ts` in the repository.
+
+## The Component
+
+Make the layer once, push prop changes into it, and render `<Layer>`. Its `onClick` gets the ids that `hitTest` returns:
+
+```tsx twoslash
+// @noErrors: 2307
+'use client';
+import { useEffect, useState } from 'react';
+import { Layer } from 'dither-maps/react';
+import { RangeRingsLayer, type RangeRing } from './range-rings-layer';
+
+export function RangeRings({ rings, onClick }: { rings: RangeRing[]; onClick?: (id: string) => void }) {
+  const [layer] = useState(() => new RangeRingsLayer());
+  useEffect(() => layer.set(rings), [layer, rings]);
+  return <Layer layer={layer} onClick={onClick} />;
+}
+```
+
+```tsx
+<DitherMap interactive>
+  <Countries />
+  <RangeRings rings={rings} />
+  <Beacons beacons={beacons} />
+</DitherMap>
+```
+
+Inside the map, `useMap()` returns the engine, or `null` before it exists. Put work that needs it in an effect that depends on it: the engine is made again when `renderer`, the zoom limits or `reducedMotion` change.
+
+## Without React
+
+```ts
+map.addLayer(new RangeRingsLayer());
+```
+
+## Adding a Layer to the Library
+
+A layer worth sharing across projects becomes a feature in `src/features/<name>/`:
+
+- `index.ts` is its public API, exported from `src/features/index.ts`.
+- It imports only from the core, never from another feature.
+- Its component goes in `src/react/layers.tsx`, next to `<Beacons>`.

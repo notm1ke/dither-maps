@@ -51,6 +51,11 @@ export class RangeRingsLayer implements MapLayer {
 		this.map = null;
 	}
 
+	setOptions(opts: Partial<Omit<RangeRingsOptions, "id">>) {
+		Object.assign(this.opts, opts);
+		this.map?.invalidate();
+	}
+
 	set(rings: RangeRing[]) {
 		const old = new Map(this.rings.map((r) => [r.id, r]));
 		this.rings = rings.map((r) => ({

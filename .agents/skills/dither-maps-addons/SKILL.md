@@ -23,7 +23,7 @@ Before writing one, check that the existing pieces can't do it with options:
   - Add `export * from "./<name>"` to `src/features/index.ts`.
   - Add its component to `src/react/layers.tsx`, following `<Beacons>`: `useState(() => new XLayer(data, opts))`, `useOptions(layer, opts)`, `useContent(data, (d) => layer.set(d))`, a `forwardRef` exposing the layer, and `return <Layer layer={layer} onHover={onHover} onClick={onClick} />`. Export it from `src/react/index.ts`. (`react/` may import features; features never import `react/`.)
   - Add a row to the README's "Layers and features" table.
-  - Add tests in `test/` and a card in `demo/src/main.tsx`.
+  - Add tests in `test/`, and a page in `docs/content/docs/layers/` with a story (a demo component in `docs/components/stories/` and a `*.story.tsx`; copy `beacons`).
 
   Import only from core (`../../engine`, `../../geo`, `../../color`, `../../dither/...`). Never import from another feature, and never from core into a feature.
 
@@ -68,7 +68,7 @@ type FrameState = {
 
 ## Worked example: range rings
 
-This layer lives in the repo at `test/fixtures/range-rings-layer.ts`, with tests in `test/range-rings.test.ts`, and is shown in the demo. Read the file for the full code. In short:
+This layer lives in the repo at `test/fixtures/range-rings-layer.ts`, with tests in `test/range-rings.test.ts`, and is shown live on the docs' "Writing Your Own Layers" page. Read the file for the full code. In short:
 
 ```ts
 import type { DitherMap, FrameState, MapLayer } from "dither-maps";
@@ -146,7 +146,7 @@ export function RangeRings({ rings, color, onClick }: { rings: RangeRing[]; colo
 
 Inside any component under `<DitherMap>`, `useMap()` returns the engine (or `null` before it exists). Use it for camera moves, or for a layer that needs the map before it can work, like `ScrimLayer.track`. Put that work in an effect that depends on the map, because the engine is made anew if `renderer`, the zoom limits or `reducedMotion` change.
 
-The demo's `RangeRings` component (`demo/src/main.tsx`) is this exact pattern, toggled on and off to test draw order.
+The docs' `RangeRings` component (`docs/components/stories/range-rings-demo.tsx`) is this exact pattern.
 
 ## Patterns from the existing features
 
@@ -173,5 +173,5 @@ Copy the one that's closest:
    - `frozen` jumps to the end state
    - `hitTest` hits inside and misses outside
    - data with unknown references is dropped
-2. **Look at it.** Add a card to `demo/src/main.tsx`. Run `bun run demo` in the background, then `bun run shoot http://localhost:5173 <dir>`, and open the PNGs. Pan across the antimeridian to check the world copies.
+2. **Look at it.** Give it a story in the docs (see above). Run `bun run docs` in the background, then `bun run shoot http://localhost:3000 <dir> /docs/layers/<name>`, and open the PNGs. Pan across the antimeridian to check the world copies.
 3. **Run the checks:** `bun run test && bun run typecheck && bun run build`. If React code changed, also run `bunx react-doctor@latest . --yes`.

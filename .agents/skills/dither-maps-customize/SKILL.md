@@ -34,7 +34,7 @@ Presets:
 
 Copy one and edit it to make your own: `{ ...HERO_STYLE, landColor: "#7dd3fc" }`.
 
-**Recipes** (all checked in the demo's "Recipes" cards):
+**Recipes** (try them in the style story on the docs' Customization page):
 
 ```ts
 // a light page (#f6f5f1): dark land, low alpha, white halo on labels
@@ -110,7 +110,7 @@ In React, these are props on the layer's component (`<Arcs width={2} drawIn={0} 
 - **`<Flights>` / `FlightsLayer`** (class in `dither-maps/features`):
   - `planeCount`, `planeSpeed` (px/s), `planeScale`, `planeColor`, `trailLength`
   - `routeColor`, `routeAlpha`, `activeRouteAlpha`
-  - `airports: { color, size } | false`
+  - `airportMarkers: { color, size } | false`
   - `sprite`: rows of `#` and `.`, nose up, about 9×9. A ship, a train, a bird…
   - `pace`, `onDepart`, `onArrive`
 
@@ -147,7 +147,7 @@ Maps off-screen pause on their own, and all maps share one WebGL context, so a p
 
 ## Check it visually
 
-Don't tune blind. In the library repo, put the style in a demo card (`demo/src/main.tsx` has a "Recipes" section). Run `bun run demo` in the background, then `bun run shoot http://localhost:5173 <dir>`, and look at the PNGs. In an app, screenshot the page.
+Don't tune blind. In the library repo, try the style in the docs: `bun run docs` in the background, open `/docs/customization`, and set the values in its story's controls, or take screenshots with `bun run shoot http://localhost:3000 <dir> /docs/customization`. In an app, screenshot the page.
 
 Check it:
 - on the real page background

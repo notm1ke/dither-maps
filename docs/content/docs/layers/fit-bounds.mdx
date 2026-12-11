@@ -1,0 +1,35 @@
+---
+title: FitBounds
+description: Keep places or routes in view, out from under a sidebar.
+---
+
+import { story } from '@/components/stories/fit-bounds.story';
+
+<story.WithControl />
+
+## Usage
+
+`<FitBounds>` draws nothing. It flies the camera to fit its `points` and `arcs` whenever they change:
+
+```tsx twoslash
+'use client';
+import type { Arc } from 'dither-maps';
+import { Arcs, DitherMap, FitBounds } from 'dither-maps/react';
+
+export function Trip({ arcs }: { arcs: Arc[] }) {
+  return (
+    <DitherMap style={{ height: 400 }}>
+      <Arcs arcs={arcs} />
+      <FitBounds arcs={arcs} padding={{ left: 380 }} />
+    </DitherMap>
+  );
+}
+```
+
+- `arcs` frames the whole curve, which bulges toward the pole. Endpoints alone would cut off its top.
+- `padding` is space your UI covers, like a floating sidebar: the framing centers on what's left.
+- It frames again after a resize, and flies home when there's nothing left to fit.
+
+## Props
+
+<auto-type-table path="../types.ts" name="FitBoundsProps" />

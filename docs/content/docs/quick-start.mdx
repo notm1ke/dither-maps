@@ -1,0 +1,77 @@
+---
+title: Quick Start
+description: Install dither-maps and put a map with a route on a page.
+---
+
+## Installation
+
+```npm
+npm i dither-maps
+```
+
+React is an optional peer dependency: only `dither-maps/react` needs it.
+
+## Your First Map
+
+`<DitherMap>` fills its box, so give it a height:
+
+```tsx twoslash title="components/trip-map.tsx"
+'use client';
+import type { Arc } from 'dither-maps';
+import { Arcs, DitherMap, FitBounds, Pins } from 'dither-maps/react';
+
+const arcs: Arc[] = [{ id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] }];
+
+export function TripMap() {
+  return (
+    <DitherMap mapStyle={{ landColor: '#86a8ec' }} style={{ height: 400 }}>
+      <Arcs arcs={arcs} color="#ffffff" />
+      <Pins
+        pins={[
+          { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64 },
+          { id: 'LHR', label: 'LHR', lon: -0.45, lat: 51.47, shape: 'outline' },
+        ]}
+        ink="#ffffff"
+        halo="#000000"
+      />
+      <FitBounds arcs={arcs} />
+    </DitherMap>
+  );
+}
+```
+
+Coordinates are `[lon, lat]`: longitude first, everywhere. `halo` should be the page background, so labels read over the land.
+
+<Callout title="Server components">
+  `dither-maps/react` is client-only and ships with `"use client"`. A server component can render `<DitherMap>` and its layers as long as every prop is plain data. Function props, like `onHover` or `home={heroHome}`, need a client component.
+</Callout>
+
+## Hover and Click
+
+Add `interactive` to drag and zoom. Each layer reports its own items:
+
+```tsx twoslash
+'use client';
+import { useState } from 'react';
+import type { Arc } from 'dither-maps';
+import { Arcs, DitherMap } from 'dither-maps/react';
+
+const arcs: Arc[] = [
+  { id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] },
+  { id: 'LHR-SIN', from: [-0.45, 51.47], to: [103.99, 1.36] },
+];
+
+export function Routes() {
+  const [hovered, setHovered] = useState<string | null>(null);
+  return (
+    <DitherMap interactive style={{ height: 400 }}>
+      <Arcs arcs={arcs} highlight={hovered ? [hovered] : null} onHover={setHovered} onClick={(id) => console.log(id)} />
+    </DitherMap>
+  );
+}
+```
+
+## Checking It
+
+- A blank box means `<DitherMap>` has no height: give it one, or `position: absolute; inset: 0` inside a sized parent.
+- The engine's `rendererKind` is `"gpu"` with WebGL 2, and `"cpu"` without it. Both draw the same pixels.

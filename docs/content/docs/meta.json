@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "index",
+    "quick-start",
+    "terminology",
+    "---Built-in layers---",
+    "...layers",
+    "---Guides---",
+    "customization",
+    "writing-layers",
+    "static-images",
+    "without-react"
+  ]
+}

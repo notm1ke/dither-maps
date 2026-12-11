@@ -1,0 +1,31 @@
+---
+title: Beacons
+description: '"You are here" markers with a pulsing ring.'
+---
+
+import { story } from '@/components/stories/beacons.story';
+
+<story.WithControl />
+
+## Usage
+
+```tsx twoslash
+'use client';
+import { Beacons, DitherMap } from 'dither-maps/react';
+
+export function Location() {
+  return (
+    <DitherMap style={{ height: 400 }}>
+      <Beacons beacons={[{ id: 'home', lon: 8.55, lat: 47.46, label: 'you are here' }]} />
+    </DitherMap>
+  );
+}
+```
+
+- Beacons fade in when added and out when removed.
+- The label flips to the left near the right edge.
+- Under reduced motion the ring holds still.
+
+## Props
+
+<auto-type-table path="../types.ts" name="BeaconsProps" />

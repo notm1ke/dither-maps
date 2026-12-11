@@ -33,11 +33,11 @@
     "build": "tsdown && bun scripts/use-client.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "demo": "vite demo",
     "prepare": "bun run build",
     "shoot": "bun scripts/shoot.ts",
     "pack": "bun run build && bun pm pack --filename dither-maps.tgz",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "docs": "bun --cwd docs dev"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",
@@ -59,14 +59,15 @@
     "@types/react-dom": "^19.3.0",
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
-    "@vitejs/plugin-react": "^6.3.1",
     "playwright-core": "^1.66.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsdown": "^0.23.10",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
     "vitest": "^5.1.2",
     "world-atlas": "2"
-  }
+  },
+  "workspaces": [
+    "docs"
+  ]
 }

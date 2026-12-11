@@ -1,0 +1,52 @@
+---
+title: Flights
+description: Pixel planes flying a network of routes, busier routes more often.
+---
+
+import { story } from '@/components/stories/flights.story';
+
+<story.WithControl />
+
+## Usage
+
+```tsx twoslash
+'use client';
+import { DitherMap, Flights, heroHome } from 'dither-maps/react';
+
+export function Hero() {
+  return (
+    <DitherMap mapStyle="hero" background="#000000" home={heroHome} style={{ height: '100vh' }}>
+      <Flights
+        airports={{ SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], NRT: [140.39, 35.77] }}
+        routes={[
+          { from: 'SFO', to: 'JFK', count: 8 },
+          { from: 'NRT', to: 'SFO' },
+        ]}
+      />
+    </DitherMap>
+  );
+}
+```
+
+- A route's `count` makes it busier: planes pick routes weighted by its square root.
+- Routes to airports that aren't in `airports` are dropped.
+- `heroHome` shows the world, or North America on a portrait screen.
+- Under reduced motion, planes are put mid-flight once and stay there.
+
+## Sprites
+
+A sprite is rows of `#` (lit) and `.` (empty), drawn nose up, any width and height:
+
+```tsx
+<Flights
+  airports={ports}
+  routes={lanes}
+  sprite={['....#....', '...###...', '..#####..', '..#####..', '#########', '.#######.']}
+/>
+```
+
+## Props
+
+<auto-type-table path="../types.ts" name="FlightsProps" />
+
+`pace`, `onDepart` and `onArrive` are called with the plane: slow the one under the cursor, or pulse a pin when one lands.

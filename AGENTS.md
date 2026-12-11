@@ -25,8 +25,10 @@ src/
   react/           <DitherMap> and a component per layer (<Arcs>, <Flights>…), <Layer>, useMap  (built with "use client")
   static.ts        SVG output for OG images, no DOM
 test/              vitest
-demo/              vite playground (bun run demo)
-scripts/shoot.ts   headless Chromium screenshots and checks of a running demo
+docs/              the docs site (Fumadocs on Next, bun run docs). It imports the library from ../src, not a package
+  content/docs/    the pages (MDX); samples marked twoslash are type-checked against src/ when the site builds
+  components/stories/  a demo component and a *.story.tsx per layer: the live, configurable examples
+scripts/shoot.ts   headless Chromium: screenshots every docs page and checks each map drew
 ```
 
 Entry points: `dither-maps` (core), `dither-maps/features`, `dither-maps/react`, `dither-maps/static`.
@@ -53,6 +55,8 @@ bun run test && bun run typecheck && bun run build
 bunx react-doctor@latest . --yes      # if React code changed; keep it at 100
 ```
 
-For anything visual, run `bun run demo` (in the background), then `bun run shoot http://localhost:5173 <dir>`, and look at the PNGs. Passing tests don't show that pixels are right.
+If docs changed, or an API the docs show: `(cd docs && bun run build)`. It type-checks every twoslash sample.
+
+For anything visual, run `bun run docs` (in the background), then `bun run shoot http://localhost:3000 <dir>`, and look at the PNGs. Passing tests don't show that pixels are right.
 
 To check how an app consumes the package, `bun run pack` and install `dither-maps.tgz` into a throwaway app. Don't install the folder itself.

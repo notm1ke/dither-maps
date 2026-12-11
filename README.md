@@ -12,6 +12,8 @@ dither-maps is a TypeScript library for drawing dithered world maps on a canvas.
 
 The library was extracted from the maps on m1ke.co and skyfares, and reproduces both looks.
 
+Documentation, with a live, configurable example of every layer: the `docs/` site (`bun run docs`).
+
 ## Installation
 
 ```bash
@@ -27,20 +29,31 @@ import { Arcs, Beacons, Countries, DitherMap, FitBounds, Flights, Layer, Pins, S
 import { renderStaticSvg } from 'dither-maps/static';
 
 // A map is a <DitherMap> with layers inside it. Layers draw in the order you write them, later on top.
-<DitherMap mapStyle="quiet" interactive style={{ height: 480 }}>
+
+<DitherMap
+  interactive
+  mapStyle="quiet"
+  style={{ height: 480 }}
+>
     <Arcs
-        arcs={[{ id: 'JFK-LHR', from: [-73.78, 40.64], to: [-0.45, 51.47] }]}   // [lon, lat]
+        arcs={[
+          {
+            id: 'JFK-LHR',
+            from: [-73.78, 40.64],
+            to: [-0.45, 51.47]
+          }
+        ]}
         color="#eef3ff"
+        onHover={setHovered} // the hovered arc's id, or null
         highlight={hovered ? [hovered] : null}
-        onHover={setHovered}                     // the hovered arc's id, or null
     />
     <Pins
         pins={[
-            { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64 },
-            { id: 'LHR', label: 'LHR', lon: -0.45, lat: 51.47, shape: 'outline' },
+          { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64 },
+          { id: 'LHR', label: 'LHR', lon: -0.45, lat: 51.47, shape: 'outline' },
         ]}
         ink="#eef3ff"
-        halo="#0b0b0f"                           // the page background, so labels read over the land
+        halo="#0b0b0f" // the page background, so labels read over the land
     />
     <FitBounds arcs={arcs} padding={{ left: 380 }} />   // fly to fit them, avoiding a sidebar
 </DitherMap>
@@ -143,8 +156,8 @@ To write your own layer, implement `MapLayer`: `draw(ctx, state)`, plus optional
 bun run test        # vitest
 bun run typecheck
 bun run build
-bun run demo        # a playground at demo/ with both presets, GPU vs CPU, every feature
-bun run shoot http://localhost:5173 ./out   # headless screenshots and renderer checks, with the demo running
+bun run docs        # the docs site at docs/ (Fumadocs), with a live story for every layer
+bun run shoot http://localhost:3000 ./out   # screenshots every docs page and checks each map drew, with the docs running
 bunx react-doctor@latest . --yes
 bun run pack        # dither-maps.tgz, to try a build in an app before publishing ("dither-maps": "file:…/dither-maps.tgz")
 ```

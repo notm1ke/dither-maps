@@ -46,7 +46,7 @@ export type FlightsOptions = {
 	/** the route a plane is on (the part behind it is drawn at full strength) */
 	activeRouteAlpha?: number;
 	/** draw the airports as squares that pulse when a plane leaves or lands; `false` to leave them to a `PinsLayer` */
-	airports?: { color?: string; size?: number } | false;
+	airportMarkers?: { color?: string; size?: number } | false;
 	/** a say in a plane's speed (1 is normal): slow the one under the cursor, say */
 	pace?: (plane: Plane, index: number, dt: number) => number;
 	onDepart?: (airport: string, plane: Plane) => void;
@@ -88,7 +88,7 @@ export class FlightsLayer implements MapLayer {
 			routeColor: "#b19eef",
 			routeAlpha: 0.1,
 			activeRouteAlpha: 0.55,
-			airports: { color: "#d8ccff", size: 3 },
+			airportMarkers: { color: "#d8ccff", size: 3 },
 			...opts,
 		};
 		this.set(airports, routes);
@@ -286,7 +286,7 @@ export class FlightsLayer implements MapLayer {
 	}
 
 	private drawAirports(ctx: CanvasRenderingContext2D, layout: Layout) {
-		const style = this.opts.airports;
+		const style = this.opts.airportMarkers;
 		if (!style) return;
 		const color = style.color ?? "#d8ccff";
 		const base = style.size ?? 3;

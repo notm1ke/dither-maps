@@ -1,0 +1,41 @@
+---
+title: Introduction
+description: Dithered world maps for React and the canvas.
+---
+
+import { ArcsDemo } from '@/components/stories/arcs-demo';
+
+dither-maps draws the world as an ordered dither on a canvas, and puts routes, pins, planes and highlights on top of it.
+
+<ArcsDemo />
+
+A map is a `<DitherMap>` with layers inside it, drawn in the order you write them:
+
+```tsx twoslash
+import type { Arc } from 'dither-maps';
+import { Arcs, DitherMap, FitBounds, Pins } from 'dither-maps/react';
+
+const arcs: Arc[] = [{ id: 'JFK-IST', from: [-73.78, 40.64], to: [28.81, 40.98] }];
+
+export function Trip() {
+  return (
+    <DitherMap interactive style={{ height: 320 }}>
+      <Arcs arcs={arcs} />
+      <Pins
+        pins={[
+          { id: 'JFK', label: 'JFK', lon: -73.78, lat: 40.64 },
+          { id: 'IST', label: 'IST', lon: 28.81, lat: 40.98 },
+        ]}
+      />
+      <FitBounds arcs={arcs} />
+    </DitherMap>
+  );
+}
+```
+
+<Cards>
+  <Card title="Quick start" href="/docs/quick-start" description="Install it and put a map on a page." />
+  <Card title="Built-in layers" href="/docs/layers/arcs" description="Arcs, pins, planes, countries, beacons and a scrim, each with live controls." />
+  <Card title="Customization" href="/docs/customization" description="Colors, dither, presets, themes and the camera." />
+  <Card title="Writing your own layers" href="/docs/writing-layers" description="Draw anything else on top of the map." />
+</Cards>
