@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { subsolarPoint, sunAltitude } from "../src/features/night";
+import { subsolarPoint, sunAltitude } from "../src/features/daylight";
 import { graticuleLines, graticuleStep } from "../src/features/graticule";
-import { hottest } from "../src/features/heat";
+import { peakWeight } from "../src/features/weighted";
 import { wrap180 } from "../src/geo";
 
-describe("night: the sun", () => {
+describe("daylight: the sun", () => {
 	test("overhead at the tropics on the solstices and the equator on the equinoxes", () => {
 		expect(subsolarPoint(Date.UTC(2024, 5, 20, 20, 51))[1]).toBeCloseTo(23.44, 1);
 		expect(subsolarPoint(Date.UTC(2024, 11, 21, 9, 21))[1]).toBeCloseTo(-23.44, 1);
@@ -44,11 +44,11 @@ describe("graticule", () => {
 	});
 });
 
-describe("heat", () => {
-	test("the hottest place sums the points near it", () => {
-		expect(hottest([{ lon: 0, lat: 0 }], 600)).toBe(1);
-		expect(hottest([{ lon: 0, lat: 0, weight: 3 }, { lon: 100, lat: 0 }], 600)).toBe(3);
+describe("weighted", () => {
+	test("the peakWeight place sums the points near it", () => {
+		expect(peakWeight([{ lon: 0, lat: 0 }], 600)).toBe(1);
+		expect(peakWeight([{ lon: 0, lat: 0, weight: 3 }, { lon: 100, lat: 0 }], 600)).toBe(3);
 		// two points a hair apart count almost twice; across the antimeridian too
-		expect(hottest([{ lon: 179.99, lat: 10 }, { lon: -179.99, lat: 10 }], 600)).toBeGreaterThan(1.99);
+		expect(peakWeight([{ lon: 179.99, lat: 10 }, { lon: -179.99, lat: 10 }], 600)).toBeGreaterThan(1.99);
 	});
 });

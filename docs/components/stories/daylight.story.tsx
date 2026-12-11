@@ -1,7 +1,7 @@
 import { defineStory } from '@/lib/story';
-import { NightDemo } from './night-demo';
+import { DaylightDemo } from './daylight-demo';
 
 export const story = defineStory({
-  Component: NightDemo,
+  Component: DaylightDemo,
   args: { initial: { live: true, hour: 12, day: 172, amount: 0.5, twilight: 12 } },
 });

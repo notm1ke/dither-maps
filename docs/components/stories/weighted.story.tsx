@@ -1,7 +1,7 @@
 import { defineStory } from '@/lib/story';
-import { HeatDemo } from './heat-demo';
+import { WeightedDemo } from './weighted-demo';
 
 export const story = defineStory({
-  Component: HeatDemo,
+  Component: WeightedDemo,
   args: { initial: { radius: 900, landOnly: true } },
 });

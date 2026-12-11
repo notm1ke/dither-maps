@@ -104,15 +104,15 @@ Every layer is a React component and a class. The component's props are the clas
 | `<Pins>` | `PinsLayer` | `dither-maps` | Square or outline pins. Colliding labels are dropped by priority. `pulse(id)` flashes a ring once. |
 | `<Flights>` | `FlightsLayer` | `dither-maps/features` | Routes between airports. Pixel planes fly them, weighted by `√count`, with trails. Airports pulse on departure and arrival. |
 | `<Countries>` | `CountriesLayer` | `dither-maps/features` | Countries lit with a denser dither on the land's own pixel grid. Highlights fade in and out. Hits return the country's name. |
-| `<Heat>` | `HeatLayer` | `dither-maps/features` | Weighted places as warmth: the land's dots light up around them, denser where they cluster. Hits return the nearest point. |
-| `<Night>` | `NightLayer` | `dither-maps/features` | Day and night, now or at `time`: the land's dots thin out on the night side past a soft dusk. Put it first. |
+| `<Weighted>` | `WeightedLayer` | `dither-maps/features` | Weighted places as warmth: the land's dots light up around them, denser where they cluster. Hits return the nearest point. |
+| `<Daylight>` | `DaylightLayer` | `dither-maps/features` | Day and night, now or at `time`: the land's dots thin out on the night side past a soft dusk. Put it first. |
 | `<Graticule>` | `GraticuleLayer` | `dither-maps/features` | Lines of longitude and latitude, dotted in the land's grid, with a step that follows the zoom. |
 | `<Beacons>` | `BeaconsLayer` | `dither-maps/features` | "You are here" markers: a pulsing ring and a label. They fade in and out. |
 | `<Scrim>` | `ScrimLayer` | `dither-maps/features` | A soft darkening behind page content (`target`, a selector) so text reads over the map. Put it last. |
 | `<Layer layer={…}>` | any `MapLayer` | | Your own layer. |
 | `<FitBounds>` | | | Draws nothing. Flies to fit `points` or `arcs` whenever they change, and again after a resize. |
 
-`countryAt(lon, lat)` and `countryFocus(name)` come with the countries feature, and `subsolarPoint(time)` and `sunAltitude(sun, lon, lat)` with night.
+`countryAt(lon, lat)` and `countryFocus(name)` come with the countries feature, and `subsolarPoint(time)` and `sunAltitude(sun, lon, lat)` with daylight.
 
 To write your own layer, implement `MapLayer`: `draw(ctx, state)`, plus optionally `update`, `hitTest`, `attach` and `detach`. In React, wrap it in a component that renders `<Layer layer={…} />`. The steps are in [.agents/skills/dither-maps-addons](./.agents/skills/dither-maps-addons/SKILL.md).
 

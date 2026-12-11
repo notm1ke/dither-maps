@@ -6,8 +6,8 @@ import { BeaconsLayer, type Beacon, type BeaconsOptions } from "../features/beac
 import { CountriesLayer, type CountriesOptions } from "../features/countries";
 import { FlightsLayer, type Airports, type FlightsOptions, type Route } from "../features/flights";
 import { GraticuleLayer, type GraticuleOptions } from "../features/graticule";
-import { HeatLayer, type HeatOptions, type HeatPoint } from "../features/heat";
-import { NightLayer, type NightOptions } from "../features/night";
+import { WeightedLayer, type WeightedOptions, type WeightedPoint } from "../features/weighted";
+import { DaylightLayer, type DaylightOptions } from "../features/daylight";
 import { ScrimLayer, type ScrimOptions } from "../features/scrim";
 import { MapContext, useMap } from "./context";
 import { Layer, type LayerProps } from "./layer";
@@ -133,14 +133,14 @@ export const Beacons = forwardRef<BeaconsLayer, BeaconsProps>(function Beacons({
 	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
 });
 
-export type NightProps = Omit<NightOptions, "id"> & {
-	/** names the layer; fixed once mounted. Default `"night"`. */
+export type DaylightProps = Omit<DaylightOptions, "id"> & {
+	/** names the layer; fixed once mounted. Default `"daylight"`. */
 	id?: string;
 };
 
-/** Night where the sun has set, now or at `time`: the land's dots thin out past a soft dusk. Put it first. The ref is the `NightLayer`. */
-export const Night = forwardRef<NightLayer, NightProps>(function Night(opts, ref) {
-	const [layer] = useState(() => new NightLayer(opts));
+/** Day and night, now or at `time`: where the sun has set, the land's dots thin out past a soft dusk. Put it first. The ref is the `DaylightLayer`. */
+export const Daylight = forwardRef<DaylightLayer, DaylightProps>(function Daylight(opts, ref) {
+	const [layer] = useState(() => new DaylightLayer(opts));
 	useImperativeHandle(ref, () => layer, [layer]);
 	// `time` is passed even when absent, so removing it goes back to following the clock
 	useOptions(layer, opts);
@@ -151,16 +151,16 @@ export const Night = forwardRef<NightLayer, NightProps>(function Night(opts, ref
 	return <Layer layer={layer} />;
 });
 
-export type HeatProps = Omit<HeatOptions, "id"> &
+export type WeightedProps = Omit<WeightedOptions, "id"> &
 	Handlers & {
-		points: HeatPoint[];
-		/** names the layer in hits; fixed once mounted. Default `"heat"`. */
+		points: WeightedPoint[];
+		/** names the layer in hits; fixed once mounted. Default `"weighted"`. */
 		id?: string;
 	};
 
-/** Weighted places as warmth: the land's dots light up around them, denser where more are close. Hovering names the nearest point. The ref is the `HeatLayer`. */
-export const Heat = forwardRef<HeatLayer, HeatProps>(function Heat({ points, onHover, onClick, ...opts }, ref) {
-	const [layer] = useState(() => new HeatLayer(points, opts));
+/** Weighted places as warmth: the land's dots light up around them, denser where more are close. Hovering names the nearest point. The ref is the `WeightedLayer`. */
+export const Weighted = forwardRef<WeightedLayer, WeightedProps>(function Weighted({ points, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new WeightedLayer(points, opts));
 	useImperativeHandle(ref, () => layer, [layer]);
 	useOptions(layer, opts);
 	useContent(points, (points) => layer.set(points));

@@ -3,7 +3,7 @@ import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import type { Layout } from "../../geo";
 import { subsolarPoint } from "./sun";
 
-export type NightOptions = {
+export type DaylightOptions = {
 	id?: string;
 	/** the moment to show, ms since 1970 (`Date.now()`, `date.getTime()`); by default now, following the clock */
 	time?: number;
@@ -22,18 +22,18 @@ const RAD = Math.PI / 180;
 const LIVE_EVERY_MS = 60_000;
 
 /**
- * Night: where the sun has set, the land's dots thin out (or a color is dithered over it), with a soft dusk between.
+ * Daylight: where the sun has set, the land's dots thin out (or a color is dithered over it), with a soft dusk between.
  * Put it first, right over the land: thinning erases whatever is under it.
  */
-export class NightLayer implements MapLayer {
+export class DaylightLayer implements MapLayer {
 	readonly id: string;
 	private map: DitherMap | null = null;
-	private opts: NightOptions;
+	private opts: DaylightOptions;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private raster: { layout: Layout; key: string; canvas: HTMLCanvasElement } | null = null;
 
-	constructor(opts: NightOptions = {}) {
-		this.id = opts.id ?? "night";
+	constructor(opts: DaylightOptions = {}) {
+		this.id = opts.id ?? "daylight";
 		this.opts = { ...opts };
 	}
 
@@ -47,7 +47,7 @@ export class NightLayer implements MapLayer {
 		this.follow();
 	}
 
-	setOptions(opts: Partial<NightOptions>) {
+	setOptions(opts: Partial<DaylightOptions>) {
 		// `time: undefined` passed on purpose goes back to following the clock
 		if ("time" in opts && opts.time === undefined) delete this.opts.time;
 		Object.assign(this.opts, opts);

@@ -3,7 +3,7 @@ import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import { wrap180, type Layout } from "../../geo";
 import { DETAIL_SCALE, drawLandCoverage } from "../../land";
 
-export type HeatPoint = {
+export type WeightedPoint = {
 	/** names the point in hits; points without one aren't hit-tested */
 	id?: string;
 	lon: number;
@@ -12,11 +12,11 @@ export type HeatPoint = {
 	weight?: number;
 };
 
-export type HeatOptions = {
+export type WeightedOptions = {
 	id?: string;
 	/** how far a point's warmth reaches, km (default 600); never less than a couple of dither pixels */
 	radius?: number;
-	/** the summed weight that lights the land fully; by default the hottest place in the data */
+	/** the summed weight that lights the land fully; by default the peakWeight place in the data */
 	max?: number;
 	/** the dots' color; the land's by default */
 	color?: string;
@@ -33,7 +33,7 @@ const RAD = Math.PI / 180;
 const kernel = (d2: number, r2: number) => (d2 >= r2 ? 0 : (1 - d2 / r2) ** 2);
 
 /** The highest summed weight at any point of the data (distances on a flat earth, close enough within a radius). */
-export const hottest = (points: readonly HeatPoint[], radiusKm: number) => {
+export const peakWeight = (points: readonly WeightedPoint[], radiusKm: number) => {
 	const r2 = (radiusKm / EARTH_KM) ** 2;
 	let max = 0;
 	for (const p of points) {
@@ -52,18 +52,18 @@ export const hottest = (points: readonly HeatPoint[], radiusKm: number) => {
  * Weighted places as warmth on the land: the dots around them light up, denser where more of them are close together.
  * A heatmap in the map's own dither.
  */
-export class HeatLayer implements MapLayer {
+export class WeightedLayer implements MapLayer {
 	readonly id: string;
 	private map: DitherMap | null = null;
-	private points: HeatPoint[] = [];
-	private opts: HeatOptions;
+	private points: WeightedPoint[] = [];
+	private opts: WeightedOptions;
 	private max = 1;
 	private version = 0;
 	private raster: { layout: Layout; key: string; canvas: HTMLCanvasElement } | null = null;
 	private mask: { layout: Layout; cell: number; land: Uint8Array } | null = null;
 
-	constructor(points: HeatPoint[] = [], opts: HeatOptions = {}) {
-		this.id = opts.id ?? "heat";
+	constructor(points: WeightedPoint[] = [], opts: WeightedOptions = {}) {
+		this.id = opts.id ?? "weighted";
 		this.opts = { ...opts };
 		this.set(points);
 	}
@@ -76,19 +76,19 @@ export class HeatLayer implements MapLayer {
 		this.map = null;
 	}
 
-	set(points: HeatPoint[]) {
+	set(points: WeightedPoint[]) {
 		this.points = points.filter((p) => (p.weight ?? 1) > 0);
 		this.version++;
 		this.rescale();
 	}
 
-	setOptions(opts: Partial<HeatOptions>) {
+	setOptions(opts: Partial<WeightedOptions>) {
 		Object.assign(this.opts, opts);
 		this.rescale();
 	}
 
 	private rescale() {
-		this.max = this.opts.max ?? (hottest(this.points, this.opts.radius ?? 600) || 1);
+		this.max = this.opts.max ?? (peakWeight(this.points, this.opts.radius ?? 600) || 1);
 		this.raster = null;
 		this.map?.invalidate();
 	}
