@@ -25,3 +25,11 @@ html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+/*
+ * Geist Pixel comes in one weight, and the browser's fake bold smears it. A solid copy one CSS pixel to the right
+ * widens every vertical stroke instead, and the edges stay hard.
+ */
+@utility pixel-bold {
+  text-shadow: 1px 0 0 currentColor;
+}
