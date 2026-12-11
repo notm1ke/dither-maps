@@ -17,7 +17,7 @@ const MARK = `
   .split('\n');
 
 // one rect per horizontal run of lit pixels, so the mark is a few dozen rects rather than one per pixel
-const RUNS = MARK.flatMap((row, y) => {
+export const RUNS = MARK.flatMap((row, y) => {
   const runs: { x: number; y: number; w: number }[] = [];
   let start = -1;
   for (let x = 0; x <= row.length; x++) {
@@ -32,8 +32,8 @@ const RUNS = MARK.flatMap((row, y) => {
   return runs;
 });
 
-const W = MARK[0].length;
-const H = MARK.length;
+export const W = MARK[0].length;
+export const H = MARK.length;
 
 /** The mark alone, in the current text color. 1.5 CSS px per pixel by default, the wordmark font's own pixel. */
 export function Mark({ scale = 1.5, ...props }: { scale?: number } & React.SVGProps<SVGSVGElement>) {
