@@ -9,6 +9,7 @@ export const createDitherRenderer = (choice: RendererChoice = "auto"): DitherRen
 	(choice !== "cpu" && GpuDitherRenderer.create()) || new CpuDitherRenderer();
 
 export { bayerMatrix, ditherCell, type BayerSize } from "./bayer";
+export { cellGrid, ditherAmounts, ditherLines, type CellLineStyle } from "./cells";
 export { boxBlur, CpuDitherRenderer } from "./cpu";
 export { noiseFrame, toneOf, type NoiseFrame } from "./frame";
 export { GpuDitherRenderer } from "./gpu";

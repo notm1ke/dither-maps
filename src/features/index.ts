@@ -2,4 +2,7 @@
 export * from "./beacons";
 export * from "./countries";
 export * from "./flights";
+export * from "./graticule";
+export * from "./heat";
+export * from "./night";
 export * from "./scrim";

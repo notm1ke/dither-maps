@@ -1,4 +1,15 @@
 {
   "title": "Built-in layers",
-  "pages": ["arcs", "pins", "flights", "countries", "beacons", "scrim", "fit-bounds"]
+  "pages": [
+    "arcs",
+    "pins",
+    "flights",
+    "countries",
+    "heat",
+    "night",
+    "graticule",
+    "beacons",
+    "scrim",
+    "fit-bounds"
+  ]
 }

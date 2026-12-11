@@ -1,0 +1,32 @@
+---
+title: Graticule
+description: Lines of longitude and latitude, dotted in the land's grid.
+icon: Grid3x3
+---
+
+import { story } from '@/components/stories/graticule.story';
+
+<story.WithControl />
+
+## Usage
+
+```tsx twoslash
+'use client';
+import { DitherMap, Graticule } from 'dither-maps/react';
+
+export function Grid() {
+  return (
+    <DitherMap interactive style={{ height: 400 }}>
+      <Graticule />
+    </DitherMap>
+  );
+}
+```
+
+- With no `step`, the lines follow the zoom: 30° apart at world view, down to 1° zoomed in, always at least `spacing` CSS pixels apart.
+- `style` is `"dotted"` (every other dither pixel), `"pixels"` (every one) or `"line"` (a smooth stroke `width` pixels wide).
+- It draws over the sea as well as the land. Put it before layers that should sit on top of it.
+
+## Props
+
+<auto-type-table path="../types.ts" name="GraticuleProps" />

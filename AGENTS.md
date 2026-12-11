@@ -18,9 +18,9 @@ src/
   geo.ts           Mercator layout, great circles, world copies, cameraToFit (pure, tested)
   land.ts          land outlines → coverage raster (1:110m bundled, 1:50m lazy)
   style.ts         DitherStyle and the presets (quiet = skyfares, hero = m1ke.co)
-  dither/          GPU renderer (one shared WebGL2 context) and CPU renderer: the same pixels
+  dither/          GPU renderer (one shared WebGL2 context) and CPU renderer: the same pixels; cells.ts draws in the land's grid for layers
   layers/          core primitives: ArcsLayer, PinsLayer
-  features/<name>/ add-ons: flights, countries, beacons, scrim. Each has an index.ts that is its public API
+  features/<name>/ add-ons: flights, countries, heat, night, graticule, beacons, scrim. Each has an index.ts that is its public API
   interaction.ts   pointer handling: drag, wheel, hover, click
   react/           <DitherMap> and a component per layer (<Arcs>, <Flights>…), <Layer>, useMap  (built with "use client")
   static.ts        SVG output for OG images, no DOM

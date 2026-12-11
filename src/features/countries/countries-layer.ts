@@ -3,6 +3,7 @@ import { hexToRgb } from "../../color";
 import { countryAt, countryBorders, countryShape, hasCountryDetail, loadCountryDetail } from "./data";
 import { layoutProjection } from "../../projection";
 import { bayerMatrix } from "../../dither/bayer";
+import { ditherLines, type CellLineStyle } from "../../dither/cells";
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import type { Layout } from "../../geo";
 import { DETAIL_SCALE } from "../../land";
@@ -158,47 +159,12 @@ export class CountriesLayer implements MapLayer {
 		return borders === true ? {} : borders;
 	}
 
-	/**
-	 * The borders as cells of the land's dither grid: stroked one cell wide into a canvas a pixel per cell, kept where
-	 * mostly covered, then (dotted) thinned so no two lit cells touch. Cells are `cell` device pixels from the canvas
-	 * origin, the same grid as the land's dots.
-	 */
-	private rasterBorders({ layout, cell }: FrameState, style: "dotted" | "pixels", color: string, detailed: boolean, coast: boolean) {
+	/** The borders as cells of the land's dither grid, kept until the view or the look changes. */
+	private rasterBorders({ layout, cell }: FrameState, style: CellLineStyle, color: string, detailed: boolean, coast: boolean) {
 		const key = [style, color, cell, detailed, coast].join("|");
 		const cached = this.borderRaster;
 		if (cached && cached.layout === layout && cached.key === key) return cached.canvas;
-
-		const cols = Math.ceil((layout.width * layout.dpr) / cell);
-		const rows = Math.ceil((layout.height * layout.dpr) / cell);
-		const mask = document.createElement("canvas");
-		mask.width = cols;
-		mask.height = rows;
-		const m = mask.getContext("2d", { willReadFrequently: true })!;
-		m.strokeStyle = "#000";
-		m.lineWidth = 1;
-		m.beginPath();
-		geoPath(layoutProjection(layout, cell), m)(countryBorders(detailed, coast));
-		m.stroke();
-		const coverage = m.getImageData(0, 0, cols, rows).data;
-
-		const lit = new Uint8Array(cols * rows);
-		const canvas = cached?.canvas ?? document.createElement("canvas");
-		if (canvas.width !== cols * cell) canvas.width = cols * cell;
-		if (canvas.height !== rows * cell) canvas.height = rows * cell;
-		const out = canvas.getContext("2d")!;
-		out.clearRect(0, 0, canvas.width, canvas.height);
-		out.fillStyle = color;
-		const at = (x: number, y: number) => x >= 0 && x < cols && y >= 0 && lit[y * cols + x] === 1;
-		for (let y = 0; y < rows; y++) {
-			for (let x = 0; x < cols; x++) {
-				if (coverage[(y * cols + x) * 4 + 3] < 100) continue;
-				// in scan order, skip a cell touching one already lit: every other cell along a line, whatever its angle
-				if (style === "dotted" && (at(x - 1, y) || at(x - 1, y - 1) || at(x, y - 1) || at(x + 1, y - 1))) continue;
-				lit[y * cols + x] = 1;
-				out.fillRect(x * cell, y * cell, cell, cell);
-			}
-		}
-
+		const canvas = ditherLines(countryBorders(detailed, coast), layout, cell, style, color, cached?.canvas);
 		this.borderRaster = { layout, key, canvas };
 		return canvas;
 	}

@@ -1,0 +1,40 @@
+---
+title: Heat
+description: Weighted places as warmth, in the land's own dither.
+icon: Flame
+---
+
+import { story } from '@/components/stories/heat.story';
+
+<story.WithControl />
+
+## Usage
+
+```tsx twoslash
+'use client';
+import { DitherMap, Heat } from 'dither-maps/react';
+
+const visits = [
+  { id: 'nyc', lon: -74, lat: 40.7, weight: 9 },
+  { id: 'london', lon: -0.13, lat: 51.5, weight: 8 },
+  { id: 'tokyo', lon: 139.7, lat: 35.7, weight: 6 },
+];
+
+export function Visitors() {
+  return (
+    <DitherMap interactive style={{ height: 400 }}>
+      <Heat points={visits} radius={800} onHover={(id) => console.log(id)} />
+    </DitherMap>
+  );
+}
+```
+
+- Each point warms the land within `radius` km, fading to nothing at the edge. Where points overlap, their warmth adds up.
+- The hottest place in the data lights fully, unless you set `max`: then any place summing to `max` or more does. Set it to keep the scale steady while the data changes.
+- Zoomed out, a point's reach never shrinks below a couple of dither pixels, so a single place still shows.
+- By default only land lights up; `landOnly={false}` lights the sea too.
+- Hovering names the nearest point within its radius. Points without an `id` aren't hit-tested.
+
+## Props
+
+<auto-type-table path="../types.ts" name="HeatProps" />

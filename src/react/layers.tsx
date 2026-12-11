@@ -5,6 +5,9 @@ import { PinsLayer, type Pin, type PinsOptions } from "../layers/pins";
 import { BeaconsLayer, type Beacon, type BeaconsOptions } from "../features/beacons";
 import { CountriesLayer, type CountriesOptions } from "../features/countries";
 import { FlightsLayer, type Airports, type FlightsOptions, type Route } from "../features/flights";
+import { GraticuleLayer, type GraticuleOptions } from "../features/graticule";
+import { HeatLayer, type HeatOptions, type HeatPoint } from "../features/heat";
+import { NightLayer, type NightOptions } from "../features/night";
 import { ScrimLayer, type ScrimOptions } from "../features/scrim";
 import { MapContext, useMap } from "./context";
 import { Layer, type LayerProps } from "./layer";
@@ -128,6 +131,53 @@ export const Beacons = forwardRef<BeaconsLayer, BeaconsProps>(function Beacons({
 	useOptions(layer, opts);
 	useContent(beacons, (beacons) => layer.set(beacons));
 	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type NightProps = Omit<NightOptions, "id"> & {
+	/** names the layer; fixed once mounted. Default `"night"`. */
+	id?: string;
+};
+
+/** Night where the sun has set, now or at `time`: the land's dots thin out past a soft dusk. Put it first. The ref is the `NightLayer`. */
+export const Night = forwardRef<NightLayer, NightProps>(function Night(opts, ref) {
+	const [layer] = useState(() => new NightLayer(opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	// `time` is passed even when absent, so removing it goes back to following the clock
+	useOptions(layer, opts);
+	const live = opts.time === undefined;
+	useEffect(() => {
+		if (live) layer.setOptions({ time: undefined });
+	}, [layer, live]);
+	return <Layer layer={layer} />;
+});
+
+export type HeatProps = Omit<HeatOptions, "id"> &
+	Handlers & {
+		points: HeatPoint[];
+		/** names the layer in hits; fixed once mounted. Default `"heat"`. */
+		id?: string;
+	};
+
+/** Weighted places as warmth: the land's dots light up around them, denser where more are close. Hovering names the nearest point. The ref is the `HeatLayer`. */
+export const Heat = forwardRef<HeatLayer, HeatProps>(function Heat({ points, onHover, onClick, ...opts }, ref) {
+	const [layer] = useState(() => new HeatLayer(points, opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	useContent(points, (points) => layer.set(points));
+	return <Layer layer={layer} onHover={onHover} onClick={onClick} />;
+});
+
+export type GraticuleProps = Omit<GraticuleOptions, "id"> & {
+	/** names the layer; fixed once mounted. Default `"graticule"`. */
+	id?: string;
+};
+
+/** Lines of longitude and latitude, dotted in the land's grid by default. The ref is the `GraticuleLayer`. */
+export const Graticule = forwardRef<GraticuleLayer, GraticuleProps>(function Graticule(opts, ref) {
+	const [layer] = useState(() => new GraticuleLayer(opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	return <Layer layer={layer} />;
 });
 
 export type ScrimProps = Omit<ScrimOptions, "id"> & {

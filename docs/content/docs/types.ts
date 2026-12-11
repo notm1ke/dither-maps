@@ -6,6 +6,9 @@ export type {
   DitherMapProps,
   FitBoundsProps,
   FlightsProps,
+  GraticuleProps,
+  HeatProps,
+  NightProps,
   LayerProps,
   PinsProps,
   ScrimProps,
@@ -21,7 +24,7 @@ export type ReadingMembers = Pick<
   | 'camera' | 'home' | 'onCamera' | 'project' | 'unproject' | 'hitTest' | 'style' | 'layers'
   | 'rendererKind' | 'isFrozen' | 'homeScale' | 'currentLayout' | 'clock' | 'canvas'
 >;
-export type LookMethods = Pick<DitherMapInstance, 'setStyle' | 'setBackground' | 'setFrozen'>;
+export type LookMethods = Pick<DitherMapInstance, 'background' | 'setStyle' | 'setBackground' | 'setFrozen'>;
 export type LayerMethods = Pick<DitherMapInstance, 'addLayer' | 'removeLayer' | 'setLayers' | 'invalidate' | 'refresh' | 'render'>;
 export type LifecycleMethods = Pick<DitherMapInstance, 'resize' | 'destroy'>;
 

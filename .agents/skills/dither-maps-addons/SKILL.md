@@ -1,6 +1,6 @@
 ---
 name: dither-maps-addons
-description: Write something that draws on top of a dither-maps map, such as markers, shapes, animated sprites, heat dots, labels or regions. Use when no existing layer or feature (arcs, pins, flights, countries, beacons, scrim) does what's needed, or when adding a new feature to the dither-maps library itself. Covers the MapLayer contract, coordinates, animation, hit testing, matching the dither grid, the src/features folder convention, and testing.
+description: Write something that draws on top of a dither-maps map, such as markers, shapes, animated sprites, labels or regions. Use when no existing layer or feature (arcs, pins, flights, countries, heat, night, graticule, beacons, scrim) does what's needed, or when adding a new feature to the dither-maps library itself. Covers the MapLayer contract, coordinates, animation, hit testing, matching the dither grid, the src/features folder convention, and testing.
 ---
 
 # Write an add-on for dither-maps
@@ -9,7 +9,8 @@ Everything drawn over the land is a **layer**: an object implementing `MapLayer`
 
 Before writing one, check that the existing pieces can't do it with options:
 - `ArcsLayer` and `PinsLayer` (`<Arcs>`, `<Pins>`) are core.
-- `FlightsLayer`, `CountriesLayer`, `BeaconsLayer` and `ScrimLayer` (`<Flights>`, `<Countries>`, `<Beacons>`, `<Scrim>`) are features.
+- `FlightsLayer`, `CountriesLayer`, `HeatLayer`, `NightLayer`, `GraticuleLayer`, `BeaconsLayer` and `ScrimLayer` (`<Flights>`, `<Countries>`, `<Heat>`, `<Night>`, `<Graticule>`, `<Beacons>`, `<Scrim>`) are features.
+- To draw in the land's own dither, use core's `ditherAmounts` (cells lit by an amount, 0 to 1) and `ditherLines` (lines as dotted or solid cells), with `cellGrid(layout, cell)` for the grid's size. Draw the canvas they return at the identity transform.
 
 ## Where it goes
 

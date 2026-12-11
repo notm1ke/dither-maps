@@ -1,0 +1,33 @@
+---
+title: Night
+description: Day and night on the map, following the sun now or at any moment.
+icon: SunMoon
+---
+
+import { story } from '@/components/stories/night.story';
+
+<story.WithControl />
+
+## Usage
+
+```tsx twoslash
+'use client';
+import { DitherMap, Night } from 'dither-maps/react';
+
+export function DayAndNight() {
+  return (
+    <DitherMap style={{ height: 400 }}>
+      <Night />
+    </DitherMap>
+  );
+}
+```
+
+- With no `time` it shows now and moves with the clock, redrawing once a minute. The map stays idle in between.
+- Pass `time` (milliseconds, like `Date.now()`) for a fixed moment.
+- By default the night side thins the land's dots, past a dusk `twilight` degrees wide. With `color`, it shades the night in dots of that color instead, over the sea too.
+- Thinning erases what's under it, so put `<Night>` first, before the other layers.
+
+## Props
+
+<auto-type-table path="../types.ts" name="NightProps" />

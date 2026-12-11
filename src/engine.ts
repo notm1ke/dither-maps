@@ -159,6 +159,11 @@ export class DitherMap {
 		return this._layers;
 	}
 
+	/** The fill under the land, or `null` for a transparent canvas. */
+	get background(): string | null {
+		return this.options.background ?? null;
+	}
+
 	/** `"gpu"` or `"cpu"`: which renderer is drawing the land. */
 	get rendererKind() {
 		return this.renderer.kind;
