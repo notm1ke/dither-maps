@@ -1,5 +1,5 @@
 'use client';
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import type { Airports, Route } from 'dither-maps/features';
 
 export const AIRPORTS = {
@@ -34,17 +34,21 @@ export const useDark = () =>
     () => true,
   );
 
-/** colors that read on the docs' light or dark background */
+/** colors that read on the docs' light or dark background. `page` is the docs' own background (fd-background) */
 export const useInk = () => {
   const dark = useDark();
   return dark
-    ? { land: '#9d8ce0', alpha: 0.32, ink: '#eeeaff', halo: '#0a0a0a', page: '#0a0a0a' }
-    : { land: '#5b4bb0', alpha: 0.42, ink: '#1d1830', halo: '#ffffff', page: '#ffffff' };
+    ? { land: '#9d8ce0', alpha: 0.32, ink: '#eeeaff', halo: '#0a0a0a', page: '#121212' }
+    : { land: '#5b4bb0', alpha: 0.42, ink: '#1d1830', halo: '#ffffff', page: '#f5f5f5' };
 };
+
+// lets a page show the story demos smaller (the home page's gallery) without a height control on every story
+const FrameHeight = createContext<number | null>(null);
+export const FrameHeightProvider = FrameHeight.Provider;
 
 /** a box with a height for the map to fill */
 export const Frame = ({ children, height = 320 }: { children: ReactNode; height?: number }) => (
-  <div className="not-prose relative w-full overflow-hidden rounded-lg" style={{ height }}>
+  <div className="not-prose relative w-full overflow-hidden rounded-lg" style={{ height: useContext(FrameHeight) ?? height }}>
     {children}
   </div>
 );
