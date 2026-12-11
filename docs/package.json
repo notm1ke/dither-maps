@@ -9,8 +9,6 @@
     "types:check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@fumadocs/story": "^1.5.6",
     "cn": "^0.5.2",
     "fumadocs-core": "16.20.4",

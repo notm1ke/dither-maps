@@ -1,10 +1,5 @@
-@import '@fontsource/m-plus-rounded-1c/300.css';
-@import '@fontsource/m-plus-rounded-1c/400.css';
-@import '@fontsource/m-plus-rounded-1c/500.css';
-@import '@fontsource/m-plus-rounded-1c/700.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-
+/* Geist and Geist Mono, loaded with next/font in app/layout.tsx (the `geist` package), which sets these variables */
 @theme {
-  --font-sans: 'M PLUS Rounded 1c', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'M PLUS Rounded 1c', monospace;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
