@@ -40,6 +40,12 @@ import { story } from '@/components/stories/style.story';
 
 With `bayer` at 4 or 8, keep `oceanDensity` at 0: the speckle turns into a regular grid of dots.
 
+<Callout title="Shimmer on some monitors">
+  A dither is a fine checkerboard, and some external monitors can't switch one fast enough while it moves: the land looks
+  darker or shimmers as the page scrolls, then settles once it stops. The map draws the same pixels throughout; a plain
+  CSS checkerboard does it too on those screens. A bigger `pixelSize` (3 or 4) makes it less noticeable.
+</Callout>
+
 ## Light and Dark Pages
 
 The library has no theme dependency. Pass the colors for each theme:
