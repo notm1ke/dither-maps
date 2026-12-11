@@ -24,7 +24,7 @@ Before writing one, check that the existing pieces can't do it with options:
   - Add `export * from "./<name>"` to `src/features/index.ts`.
   - Add its component to `src/react/layers.tsx`, following `<Beacons>`: `useState(() => new XLayer(data, opts))`, `useOptions(layer, opts)`, `useContent(data, (d) => layer.set(d))`, a `forwardRef` exposing the layer, and `return <Layer layer={layer} onHover={onHover} onClick={onClick} />`. Export it from `src/react/index.ts`. (`react/` may import features; features never import `react/`.)
   - Add a row to the README's "Layers and features" table.
-  - Add tests in `test/`, and a page in `docs/content/docs/layers/` with a story (a demo component in `docs/components/stories/` and a `*.story.tsx`; copy `beacons`).
+  - Add tests in `test/features/<name>.test.ts`, and a page in `docs/content/docs/layers/` with a story (a demo component in `docs/components/stories/` and a `*.story.tsx`; copy `beacons`).
 
   Import only from core (`../../engine`, `../../geo`, `../../color`, `../../dither/...`). Never import from another feature, and never from core into a feature.
 
@@ -69,7 +69,7 @@ type FrameState = {
 
 ## Worked example: range rings
 
-This layer lives in the repo at `test/fixtures/range-rings-layer.ts`, with tests in `test/range-rings.test.ts`, and is shown live on the docs' "Writing Your Own Layers" page. Read the file for the full code. In short:
+This layer lives in the repo at `test/fixtures/range-rings-layer.ts`, with tests in `test/examples/range-rings.test.ts`, and is shown live on the docs' "Writing Your Own Layers" page. Read the file for the full code. In short:
 
 ```ts
 import type { DitherMap, FrameState, MapLayer } from "dither-maps";
@@ -169,7 +169,7 @@ Copy the one that's closest:
 
 ## Test it
 
-1. **Unit tests (vitest)** need no DOM. Build a fake `FrameState` with `createLayout(...)` and `QUIET_STYLE`, as `test/features.test.ts` does. Check:
+1. **Unit tests (vitest)** need no DOM. `frame()` in `test/helpers.ts` gives a `FrameState` (the world at zoom 1 in 1200×700), and `settle(layer)` runs `update` until it stops. A layer that makes canvases needs `stubDom()` from the same file: drawing does nothing, but `painted` holds every `putImageData`, so what `ditherAmounts` painted can be read cell by cell. Copy any file in `test/features/`. Check:
    - `update` returns `true` while animating, then `false`
    - `frozen` jumps to the end state
    - `hitTest` hits inside and misses outside

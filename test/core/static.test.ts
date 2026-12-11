@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { renderStaticSvg, staticLandPath, staticLayout, staticPlane, staticSpritePath } from "../src/static";
+import { renderStaticSvg, staticLandPath, staticLayout, staticPlane, staticSpritePath } from "../../src/static";
 
 test("static land is a path of runs, and the same each time", () => {
 	const layout = staticLayout(600, 315);

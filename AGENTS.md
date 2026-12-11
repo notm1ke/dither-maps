@@ -24,7 +24,7 @@ src/
   interaction.ts   pointer handling: drag, wheel, hover, click
   react/           <DitherMap> and a component per layer (<Arcs>, <Flights>…), <Layer>, useMap  (built with "use client")
   static.ts        SVG output for OG images, no DOM
-test/              vitest
+test/              vitest: core/ (engine, geo, dither, static), layers/, features/ (a file per feature), helpers.ts (frame(), a stub DOM)
 docs/              the docs site (Fumadocs on Next, bun run docs). It imports the library from ../src, not a package
   content/docs/    the pages (MDX); samples marked twoslash are type-checked against src/ when the site builds
   components/stories/  a demo component and a *.story.tsx per layer: the live, configurable examples

@@ -203,7 +203,7 @@ export class DitherMap {
 
 	// ---- setup
 
-	/** A preset name, or overrides on the quiet preset. In React, use the `mapStyle` prop. */
+	/** A preset name, or overrides on the current style. In React, use the `mapStyle` prop. */
 	setStyle(style: PresetName | Partial<DitherStyle>) {
 		const next = typeof style === "string" ? { ...PRESETS[style] } : { ...this._style, ...style };
 		if (next.pixelSize !== this._style.pixelSize) this.layoutDirty = true;
@@ -590,7 +590,8 @@ export class DitherMap {
 	destroy() {
 		if (this.destroyed) return;
 		this.destroyed = true;
-		cancelAnimationFrame(this.raf);
+		// a frame is only ever asked for where requestAnimationFrame exists
+		if (this.raf) cancelAnimationFrame(this.raf);
 		for (const cleanup of this.cleanups) cleanup();
 		for (const layer of this._layers) layer.detach?.();
 		this.renderer.dispose();

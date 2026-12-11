@@ -1,22 +1,8 @@
 import { expect, test } from "vitest";
-import type { DitherMap, FrameState } from "../src/engine";
-import { createLayout } from "../src/geo";
-import { QUIET_STYLE } from "../src/style";
-import { RangeRingsLayer } from "./fixtures/range-rings-layer";
+import { RangeRingsLayer } from "../fixtures/range-rings-layer";
+import { frame } from "../helpers";
 
 // the add-ons skill's worked example, and the way it says to test a layer: a fake FrameState, no DOM
-const frame = (over: Partial<FrameState> = {}): FrameState => ({
-	map: {} as DitherMap,
-	layout: createLayout(1200, 700, 1, { zoom: 1, centerLon: 0, centerLat: 30 }),
-	time: 0,
-	dt: 0.1,
-	style: QUIET_STYLE,
-	cell: 2,
-	moving: false,
-	frozen: false,
-	...over,
-});
-
 test("a new ring grows in, then stops asking for frames", () => {
 	const layer = new RangeRingsLayer([{ id: "bos", center: [-71.06, 42.36], km: 500 }]);
 	expect(layer.update(frame())).toBe(true);
