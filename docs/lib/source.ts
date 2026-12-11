@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { icons } from 'lucide-react';
 import { llms, loader } from 'fumadocs-core/source';
 import { docsRoute } from './shared';
 import { defineDocs } from 'fumadocs-mdx/macro';
@@ -17,6 +19,10 @@ const docs = defineDocs({
 export const source = loader({
   baseUrl: docsRoute,
   source: docs.toFumadocsSource(),
+  // `icon:` in a page's frontmatter names a Lucide icon, shown beside it in the sidebar
+  icon(name) {
+    if (name && name in icons) return createElement(icons[name as keyof typeof icons]);
+  },
 });
 
 export const docsLlms = llms(source, {
