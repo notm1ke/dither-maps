@@ -29,7 +29,7 @@ function Section({ title, description, children }: { title: string; description:
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+        <h2 className="font-pixel text-[26.32px] leading-tight">{title}</h2>
         <p className="max-w-[72ch] text-fd-muted-foreground text-pretty">{description}</p>
       </div>
       {children}
@@ -41,7 +41,7 @@ export function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-(--fd-layout-width) flex-1 flex-col gap-24 px-4 pt-6 pb-24 md:pt-10">
       <HeroMap>
-        <h1 className="text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.08] font-semibold tracking-tight text-balance">
+        <h1 className="font-pixel text-[26.32px] leading-[1.15] text-balance sm:text-[39.48px]">
           Dithered world maps for React and the canvas.
         </h1>
         <p className="mt-4 max-w-[48ch] text-fd-muted-foreground text-pretty">
