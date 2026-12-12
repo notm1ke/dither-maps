@@ -53,13 +53,13 @@ export class DaylightLayer implements MapLayer {
 		Object.assign(this.opts, opts);
 		this.raster = null;
 		this.follow();
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** With no fixed time, a redraw a minute; a timer rather than frames, so a still map stays idle in between. */
 	private follow() {
 		const live = this.map !== null && this.opts.time === undefined;
-		if (live && !this.timer) this.timer = setInterval(() => this.map?.invalidate(), LIVE_EVERY_MS);
+		if (live && !this.timer) this.timer = setInterval(() => this.map?.invalidate(`${this.id} (clock)`), LIVE_EVERY_MS);
 		if (!live && this.timer) {
 			clearInterval(this.timer);
 			this.timer = null;

@@ -65,7 +65,7 @@ export class GraticuleLayer implements MapLayer {
 	setOptions(opts: Partial<GraticuleOptions>) {
 		Object.assign(this.opts, opts);
 		this.raster = null;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	draw(ctx: CanvasRenderingContext2D, { layout, style, cell }: FrameState) {

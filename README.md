@@ -8,7 +8,7 @@ dither-maps is a TypeScript library for drawing dithered world maps on a canvas.
 
 - The land is an ordered (Bayer) dither with soft coasts and patchy noise that can drift. A WebGL2 shader draws it, and a CPU fallback draws the same pixels.
 - **Layers** draw over the land: great-circle arcs, and pins with labels.
-- **Features** are add-ons on top of that: planes flying routes, country highlights, weighted places, day and night, a graticule, "you are here" beacons, and a scrim behind text.
+- **Features** are add-ons on top of that: planes flying routes, country highlights, weighted places, day and night, a graticule, "you are here" beacons, a scrim behind text, and a devtools panel that shows what the map is drawing and why.
 - The camera flies, fits bounds, pans and zooms.
 - A DOM-free renderer produces SVG for Open Graph images.
 

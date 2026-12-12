@@ -10,6 +10,7 @@ export {
 	Graticule,
 	Weighted,
 	Daylight,
+	Devtools,
 	Pins,
 	Scrim,
 	type ArcsProps,
@@ -20,6 +21,7 @@ export {
 	type GraticuleProps,
 	type WeightedProps,
 	type DaylightProps,
+	type DevtoolsProps,
 	type PinsProps,
 	type ScrimProps,
 } from "./layers";

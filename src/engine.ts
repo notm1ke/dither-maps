@@ -51,6 +51,35 @@ export interface MapLayer {
 
 export type Hit = { layer: string; id: string };
 
+/** One frame, as `onFrame` reports it. Times are milliseconds. */
+export type FrameReport = {
+	/** when it was drawn (`performance.now()`) */
+	at: number;
+	/** the whole frame */
+	ms: number;
+	/** shading the land */
+	landMs: number;
+	/** the layout was built again (a camera move or resize) */
+	rebuilt: boolean;
+	/** the land was shaded from scratch, not just redrawn */
+	reshaded: boolean;
+	/**
+	 * What asked for this frame: a layer's id (its data changed, or it's animating), or the engine's own reasons:
+	 * `camera`, `noise`, `style`, `background`, `home`, `layers`, `resize`, `visible` (back on screen), `detail` (finer
+	 * coastline loaded), `motion` (reduced motion switched), `refresh`, and `invalidate` for a call that gave no reason.
+	 */
+	causes: string[];
+	/** what asked for the next frame; empty when the map goes idle */
+	awake: string[];
+	/** each layer, in draw order */
+	layers: Array<{ id: string; updateMs: number; drawMs: number }>;
+};
+
+/** One hit test, as `onHitTest` reports it. */
+export type HitReport = { x: number; y: number; hit: Hit | null; ms: number };
+
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
 export type DitherMapOptions = {
 	/** a preset name, or overrides on the quiet preset */
 	style?: PresetName | Partial<DitherStyle>;
@@ -115,6 +144,10 @@ export class DitherMap {
 
 	private cleanups: Array<() => void> = [];
 	private cameraListeners = new Set<(camera: Camera) => void>();
+	private frameListeners = new Set<(frame: FrameReport) => void>();
+	private hitListeners = new Set<(report: HitReport) => void>();
+	/** why the next frame was asked for; only kept while something listens to frames */
+	private causes = new Set<string>();
 
 	constructor(canvas: HTMLCanvasElement, options: DitherMapOptions = {}) {
 		this.canvas = canvas;
@@ -175,6 +208,11 @@ export class DitherMap {
 	}
 
 	/** Nothing animates: reduced motion, or `setFrozen(true)`. */
+	/** Whether it's on screen. Off screen it draws nothing until it scrolls back. */
+	get isVisible() {
+		return this.visible;
+	}
+
 	get isFrozen() {
 		return this.frozen;
 	}
@@ -209,13 +247,13 @@ export class DitherMap {
 		if (next.pixelSize !== this._style.pixelSize) this.layoutDirty = true;
 		this._style = next;
 		this.fresh = true;
-		this.invalidate();
+		this.invalidate("style");
 	}
 
 	/** The fill under the land; `null` leaves it transparent. In React, use the `background` prop. */
 	setBackground(background: string | null) {
 		this.options.background = background;
-		this.invalidate();
+		this.invalidate("background");
 	}
 
 	/** Changes the resting view. `move` flies there too (default: only if the camera is at the old home). In React, use the `home` prop. */
@@ -225,14 +263,14 @@ export class DitherMap {
 		this._home = this.resolveHome();
 		this.layoutDirty = true;
 		if (move ?? atHome) this.flyTo(this._home);
-		else this.invalidate();
+		else this.invalidate("home");
 	}
 
 	/** Adds a layer, on top unless `index` says where. In React, use layer components. */
 	addLayer(layer: MapLayer, index = this._layers.length) {
 		this._layers.splice(index, 0, layer);
 		layer.attach?.(this);
-		this.invalidate();
+		this.invalidate("layers");
 	}
 
 	/** Takes a layer off the map. */
@@ -241,7 +279,7 @@ export class DitherMap {
 		if (i < 0) return;
 		this._layers.splice(i, 1);
 		layer.detach?.();
-		this.invalidate();
+		this.invalidate("layers");
 	}
 
 	/** Replaces the layer list, in draw order. */
@@ -251,7 +289,7 @@ export class DitherMap {
 		for (const layer of this._layers) if (!next.has(layer)) layer.detach?.();
 		this._layers = [...layers];
 		for (const layer of layers) if (!before.has(layer)) layer.attach?.(this);
-		this.invalidate();
+		this.invalidate("layers");
 	}
 
 	/** Sets the size in CSS pixels and draws straight away (a resized canvas is blank until it's drawn again). */
@@ -272,6 +310,7 @@ export class DitherMap {
 		this._home = home;
 		this.layoutDirty = true;
 		this.fresh = true;
+		if (this.frameListeners.size) this.causes.add("resize");
 		this.render();
 	}
 
@@ -307,7 +346,7 @@ export class DitherMap {
 		const dip = Math.min(1.1, 0.4 * Math.log1p(screens * 3));
 
 		this.tween = { from, to, t: 0, duration, dip };
-		this.invalidate();
+		this.invalidate("camera");
 	}
 
 	/** Flies to fit these `[lon, lat]` places, inside `padding` (space covered by other content), with `margin` CSS pixels around them. */
@@ -366,6 +405,26 @@ export class DitherMap {
 		};
 	}
 
+	/**
+	 * Called after every frame with what it cost and why it was drawn: for finding out what keeps a map redrawing. The
+	 * map only times its frames while something listens. Returns an unsubscribe.
+	 */
+	onFrame(listener: (frame: FrameReport) => void): () => void {
+		this.frameListeners.add(listener);
+		return () => {
+			this.frameListeners.delete(listener);
+			if (!this.frameListeners.size) this.causes.clear();
+		};
+	}
+
+	/** Called after every `hitTest` (each hover and click) with what was hit and how long it took. Returns an unsubscribe. */
+	onHitTest(listener: (report: HitReport) => void): () => void {
+		this.hitListeners.add(listener);
+		return () => {
+			this.hitListeners.delete(listener);
+		};
+	}
+
 	private clampZoom(zoom: number) {
 		return Math.min(this.options.maxZoom ?? 40, Math.max(this.options.minZoom ?? 1, zoom));
 	}
@@ -394,7 +453,7 @@ export class DitherMap {
 	private cameraChanged() {
 		this.layoutDirty = true;
 		for (const listener of this.cameraListeners) listener(this._camera);
-		this.invalidate();
+		this.invalidate("camera");
 	}
 
 	private stepCamera(dt: number) {
@@ -423,16 +482,21 @@ export class DitherMap {
 
 	// ---- frames
 
-	/** Asks for a frame. Layers call this when their data changes. */
-	invalidate() {
+	/** Asks for a frame. Layers call this when their data changes, with their `id` as the reason, which `onFrame` reports. */
+	invalidate(reason = "invalidate") {
 		if (this.destroyed || this.size.width === 0) return;
+		if (this.frameListeners.size) this.causes.add(reason);
+		this.schedule();
+	}
+
+	private schedule() {
 		if (!this.raf && this.visible && typeof requestAnimationFrame === "function") this.raf = requestAnimationFrame(this.loop);
 	}
 
 	/** Shade the land again on the next frame even if nothing seems to have changed (after changing a color by hand). */
 	refresh() {
 		this.fresh = true;
-		this.invalidate();
+		this.invalidate("refresh");
 	}
 
 	private loop = (now: number) => {
@@ -440,19 +504,25 @@ export class DitherMap {
 		// after a pause the clock has a long gap in it: start from zero, or the first frame would leap ahead
 		const dt = this.lastNow === null ? 0 : Math.min(0.1, (now - this.lastNow) / 1000);
 		this.lastNow = now;
-		if (this.render(dt)) this.invalidate();
+		// what keeps it going is already noted as the next frame's cause, by render
+		if (this.render(dt)) this.schedule();
 		else this.lastNow = null;
 	};
 
 	/** Advances by `dt` seconds and draws now. Returns whether anything is still moving. You rarely need this: the map schedules its own frames. */
 	render(dt = 0): boolean {
 		if (this.destroyed || this.size.width === 0) return false;
+		// timing costs a little: only while something is listening
+		const timing = this.frameListeners.size > 0;
+		const start = timing ? now() : 0;
 		if (this.frozen) dt = 0;
 		this.time += dt;
 
 		this.stepCamera(dt);
-		if (this.layoutDirty || !this.layout) this.rebuild();
+		const rebuilt = this.layoutDirty || !this.layout;
+		if (rebuilt) this.rebuild();
 		const layout = this.layout!;
+		const reshaded = this.fresh;
 
 		const state: FrameState = {
 			map: this,
@@ -465,8 +535,18 @@ export class DitherMap {
 			frozen: this.frozen,
 		};
 
-		let more = this.tween !== null || (!this.frozen && this._style.noiseSpeed > 0);
-		for (const layer of this._layers) if (layer.update?.(state)) more = true;
+		const noise = !this.frozen && this._style.noiseSpeed > 0;
+		let more = this.tween !== null || noise;
+		const awake: string[] = [];
+		const updateMs: number[] = [];
+		for (const layer of this._layers) {
+			const t = timing ? now() : 0;
+			if (layer.update?.(state)) {
+				more = true;
+				if (timing) awake.push(layer.id);
+			}
+			if (timing) updateMs.push(now() - t);
+		}
 
 		const { ctx } = this;
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -476,16 +556,41 @@ export class DitherMap {
 			ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 		} else ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
+		const landStart = timing ? now() : 0;
 		this.renderer.draw(ctx, this.time, this._style, this.fresh);
+		const landMs = timing ? now() - landStart : 0;
 		this.fresh = false;
 
+		const drawMs: number[] = [];
 		for (const layer of this._layers) {
+			const t = timing ? now() : 0;
 			ctx.setTransform(layout.dpr, 0, 0, layout.dpr, 0, 0);
 			ctx.globalAlpha = 1;
 			layer.draw(ctx, state);
+			if (timing) drawMs.push(now() - t);
 		}
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalAlpha = 1;
+
+		if (timing) {
+			if (this.tween) awake.unshift("camera");
+			if (noise) awake.unshift("noise");
+			const causes = this.causes.size ? [...this.causes] : ["render"];
+			this.causes.clear();
+			// what keeps the map going is the next frame's cause
+			if (more) for (const reason of awake) this.causes.add(reason);
+			const report: FrameReport = {
+				at: start,
+				ms: now() - start,
+				landMs,
+				rebuilt,
+				reshaded,
+				causes,
+				awake,
+				layers: this._layers.map((layer, i) => ({ id: layer.id, updateMs: updateMs[i], drawMs: drawMs[i] })),
+			};
+			for (const listener of this.frameListeners) listener(report);
+		}
 
 		return more;
 	}
@@ -499,7 +604,7 @@ export class DitherMap {
 			loadLandDetail().then(() => {
 				this.layoutDirty = true;
 				this.fresh = true;
-				this.invalidate();
+				this.invalidate("detail");
 			});
 		}
 
@@ -510,6 +615,18 @@ export class DitherMap {
 
 	/** The topmost layer item under a point (CSS pixels in the map's box). */
 	hitTest(x: number, y: number): Hit | null {
+		if (!this.layout) return null;
+		if (this.hitListeners.size) {
+			const start = now();
+			const hit = this.findHit(x, y);
+			const report: HitReport = { x, y, hit, ms: now() - start };
+			for (const listener of this.hitListeners) listener(report);
+			return hit;
+		}
+		return this.findHit(x, y);
+	}
+
+	private findHit(x: number, y: number): Hit | null {
 		if (!this.layout) return null;
 		const state: FrameState = {
 			map: this,
@@ -540,7 +657,7 @@ export class DitherMap {
 			this.tween = null;
 			this.layoutDirty = true;
 		}
-		this.invalidate();
+		this.invalidate("motion");
 	}
 
 	private watchMotion(setting: boolean | "auto") {
@@ -562,7 +679,7 @@ export class DitherMap {
 			const visible = entries[entries.length - 1].isIntersecting;
 			if (visible === this.visible) return;
 			this.visible = visible;
-			if (visible) this.invalidate();
+			if (visible) this.invalidate("visible");
 			else {
 				cancelAnimationFrame(this.raf);
 				this.raf = 0;

@@ -67,7 +67,7 @@ export class PinsLayer implements MapLayer {
 
 	set(pins: Pin[]) {
 		this.pins = pins;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	get items(): readonly Pin[] {
@@ -76,13 +76,13 @@ export class PinsLayer implements MapLayer {
 
 	setOptions(opts: Partial<PinsOptions>) {
 		Object.assign(this.opts, opts);
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** A ring flashes out of the pin once (a plane left or landed). */
 	pulse(id: string) {
 		this.pulses.set(id, this.time);
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	update(state: FrameState) {

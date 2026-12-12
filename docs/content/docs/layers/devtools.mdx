@@ -1,0 +1,141 @@
+---
+title: Devtools
+description: A panel of live numbers for debugging a map, including why it's redrawing.
+icon: Bug
+---
+
+import { story } from '@/components/stories/devtools.story';
+
+<story.WithControl />
+
+## Usage
+
+Put `<Devtools />` anywhere inside the map while you work on it:
+
+```tsx twoslash
+'use client';
+import { DitherMap, Devtools } from 'dither-maps/react';
+
+export function Debugging() {
+  return (
+    <DitherMap mapStyle="hero" style={{ height: 400 }}>
+      <Devtools corner="top-left" />
+    </DitherMap>
+  );
+}
+```
+
+- It draws nothing on the map and never asks for a frame, so it doesn't change what it measures. Updating the panel costs no redraws.
+- It starts folded to a pill: the frame rate and a sparkline of the last 15 seconds. Click it to open the panel, or pass `open`.
+- Its sparklines and accent take the map's land color.
+- Its place in the JSX doesn't matter. Without React, the panel goes in the canvas's parent, which needs a CSS `position`.
+
+## Reading It
+
+The square in the pill is lavender (the map's color) while the map is drawing, grey when it's idle, and hollow when it's off screen and paused.
+
+| Section | Row | What it tells you |
+| --- | --- | --- |
+| Frames | fps | Frames drawn a second, with the last 15 seconds. At rest it's 0: the map only draws when something changes |
+| | cost | Milliseconds a frame |
+| | state | What's keeping the map drawing, or `idle`, or `off screen` |
+| | why | What asked for the last second's frames, and how many each |
+| | last | How long ago the map last drew, and why |
+| Map | renderer | `gpu` or `cpu`, and the size in CSS pixels |
+| | dpr | The device pixel ratio it draws at, to two decimals: browser zoom makes fractional ones |
+| | land | Time shading the land, and the style's pixel size, Bayer matrix and noise speed |
+| | frames | Frames since it opened, how many laid the map out again (camera moves, resizes), and how many shaded the land from scratch |
+| View | camera, cursor | The zoom and center, and the pointer in pixels and degrees |
+| Hits | rate, last | Hover and click lookups a second and their time, and the last hit |
+| Layers | | Each layer's update and draw time a frame. A colored square marks the ones keeping the map awake |
+
+The reasons in `why` are a layer's `id` (its data changed, or it's animating) or the engine's own:
+
+| Reason | What asked |
+| --- | --- |
+| `noise` | Drifting noise (`noiseSpeed` above 0) draws every frame |
+| `camera` | A flight, a pan or a zoom |
+| `resize` | The box changed size |
+| `visible` | The map scrolled back into view after a pause |
+| `style`, `background`, `home`, `layers` | Something was set on the map |
+| `detail` | The finer coastline finished loading |
+| `motion` | Reduced motion was switched |
+| `refresh`, `render` | A call to `refresh()`, or to `render()` directly |
+| `invalidate` | `invalidate()` with no reason. Your own layers can name themselves: `map.invalidate(this.id)` |
+
+## Without the Panel
+
+The same numbers come from the engine, for logging or a dashboard of your own:
+
+```ts twoslash
+import type { DitherMap } from 'dither-maps';
+declare const map: DitherMap;
+// ---cut---
+const stop = map.onFrame((frame) => {
+  if (frame.ms > 8) console.log('slow frame', frame.ms, frame.causes, frame.layers);
+});
+```
+
+`onHitTest` reports each hit test the same way. The map only times its frames while something listens.
+
+<auto-type-table path="../types.ts" name="FrameReport" />
+
+## For Agents
+
+While it's mounted, devtools lists its map on `window.__DITHER_MAPS__`, so a coding agent driving a browser can read the same numbers as JSON and find what's wrong without looking at the panel:
+
+```js
+const [map] = window.__DITHER_MAPS__.maps;
+
+map.snapshot(); // what the panel shows now
+map.frames(); // the last 200 frames, each with its causes and every layer's time
+await map.record(3000); // every frame over the next 3 seconds, and a summary
+```
+
+A recording of a map at rest should come back empty. If it doesn't, the summary names what drew:
+
+```json
+{
+  "count": 180,
+  "fps": 60,
+  "causes": {
+    "noise": 180,
+    "flights": 180
+  },
+  "awakeAtEnd": [
+    "noise",
+    "flights"
+  ],
+  "slowestMs": 1.3,
+  "averageMs": 0.612,
+  "rebuilds": 0,
+  "reshades": 0,
+  "layers": {
+    "arcs": {
+      "updateMs": 0.004,
+      "drawMs": 0.222
+    },
+    "flights": {
+      "updateMs": 0.012,
+      "drawMs": 0.194
+    }
+  }
+}
+```
+
+That's the example above on the hero preset with flights: the drifting noise and the planes each ask for every frame.
+
+The `dither-maps-debug` skill, shipped in `node_modules/dither-maps/.agents/skills`, tells an agent how to use this:
+- what to record (at rest, while the app re-renders, while moving, hovering, off screen);
+- how to read the causes;
+- the usual culprits, each with its fix.
+
+Set `expose={false}` to keep a map off `window`. Nothing is listed unless a `<Devtools>` is mounted, so leave it out of production builds:
+
+```tsx
+{process.env.NODE_ENV !== 'production' && <Devtools />}
+```
+
+## Props
+
+<auto-type-table path="../types.ts" name="DevtoolsProps" />

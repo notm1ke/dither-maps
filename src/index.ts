@@ -1,4 +1,4 @@
-export { DitherMap, type DitherMapOptions, type FrameState, type Hit, type MapLayer } from "./engine";
+export { DitherMap, type DitherMapOptions, type FrameReport, type FrameState, type Hit, type HitReport, type MapLayer } from "./engine";
 export { attachInteraction, type InteractionOptions } from "./interaction";
 
 export { ArcsLayer, type Arc, type ArcsOptions } from "./layers/arcs";

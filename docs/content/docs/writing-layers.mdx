@@ -18,7 +18,7 @@ Each frame gets a `FrameState`:
 
 <auto-type-table path="./types.ts" name="FrameState" />
 
-- **Ask for frames.** The map draws only when something changes. Call `map.invalidate()` after a data change, and return `true` from `update` while animating. A layer that always returns `true` keeps the map at 60 fps.
+- **Ask for frames.** The map draws only when something changes. Call `map.invalidate()` after a data change, and return `true` from `update` while animating. A layer that always returns `true` keeps the map at 60 fps. [Devtools](/docs/layers/devtools) shows which layers keep it awake.
 - **Respect reduced motion.** When `frozen`, jump to the end state and return `false`.
 - **Pixels.** `draw` gets a context scaled to CSS pixels. To place things on whole device pixels, reset the transform and multiply by `layout.dpr`.
 - **The antimeridian.** `layout.project` doesn't wrap longitude. Draw anything near ±180° in each world copy with `forEachWorldCopy`, or it shows on one side only.
@@ -46,7 +46,7 @@ export class RangeRingsLayer implements MapLayer {
   set(rings: RangeRing[]) {
     // work out the geography once per change, not every frame
     this.rings = rings.map((ring) => ({ ...ring, points: circle(ring.center, ring.km), grown: 0 }));
-    this.map?.invalidate();
+    this.map?.invalidate(this.id);
   }
 
   update(state: FrameState) {

@@ -90,7 +90,7 @@ export class WeightedLayer implements MapLayer {
 	private rescale() {
 		this.max = this.opts.max ?? (peakWeight(this.points, this.opts.radius ?? 600) || 1);
 		this.raster = null;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	draw(ctx: CanvasRenderingContext2D, { layout, style, cell }: FrameState) {

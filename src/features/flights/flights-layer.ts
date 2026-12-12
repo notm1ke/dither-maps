@@ -104,7 +104,7 @@ export class FlightsLayer implements MapLayer {
 
 	setOptions(opts: Partial<FlightsOptions>) {
 		Object.assign(this.opts, opts);
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	set(airports: Airports, routes: Route[]) {
@@ -117,7 +117,7 @@ export class FlightsLayer implements MapLayer {
 		this.pathsFor = null;
 		this.planes.length = 0;
 		this.prerolled = false;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	get routeList(): readonly Route[] {

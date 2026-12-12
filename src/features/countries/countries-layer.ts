@@ -77,7 +77,7 @@ export class CountriesLayer implements MapLayer {
 		Object.assign(this.opts, opts);
 		this.pattern = null;
 		this.borderRaster = null;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** The countries to light (world-atlas names), or a strength for each, 0 to 1. Others fade out. */
@@ -89,7 +89,7 @@ export class CountriesLayer implements MapLayer {
 				: Object.entries(highlight);
 			for (const [name, amount] of entries) if (amount > 0) this.target.set(name, Math.min(1, amount));
 		}
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	update(state: FrameState) {
@@ -112,7 +112,7 @@ export class CountriesLayer implements MapLayer {
 		const { layout, style } = state;
 
 		const wantsDetail = this.opts.detail !== false && layout.scale > DETAIL_SCALE;
-		if (wantsDetail && !hasCountryDetail()) loadCountryDetail().then(() => this.map?.invalidate());
+		if (wantsDetail && !hasCountryDetail()) loadCountryDetail().then(() => this.map?.invalidate(`${this.id} (detail)`));
 		const detailed = wantsDetail && hasCountryDetail();
 
 		ctx.setTransform(1, 0, 0, 1, 0, 0);

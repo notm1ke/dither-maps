@@ -9,6 +9,7 @@ Read the matching skill before starting. They live in `.agents/skills/`, and `.c
 - `dither-maps-quickstart`: put a map in an app (install, a minimal React or vanilla example, checking it renders).
 - `dither-maps-addons`: write something that draws on top of the map (a `MapLayer`, or a new feature in `src/features/`).
 - `dither-maps-customize`: change how the map looks or behaves (style, presets, themes, camera, layer options).
+- `dither-maps-debug`: find why a map is slow or keeps redrawing, from live numbers in a browser (devtools' `window.__DITHER_MAPS__`).
 
 ## Layout
 
@@ -20,7 +21,7 @@ src/
   style.ts         DitherStyle and the presets (quiet = skyfares, hero = m1ke.co)
   dither/          GPU renderer (one shared WebGL2 context) and CPU renderer: the same pixels; cells.ts draws in the land's grid for layers
   layers/          core primitives: ArcsLayer, PinsLayer
-  features/<name>/ add-ons: flights, countries, weighted, daylight, graticule, beacons, scrim. Each has an index.ts that is its public API
+  features/<name>/ add-ons: flights, countries, weighted, daylight, graticule, beacons, scrim, devtools (a debugging panel). Each has an index.ts that is its public API
   interaction.ts   pointer handling: drag, wheel, hover, click
   react/           <DitherMap> and a component per layer (<Arcs>, <Flights>…), <Layer>, useMap  (built with "use client")
   static.ts        SVG output for OG images, no DOM

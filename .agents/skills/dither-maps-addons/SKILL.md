@@ -1,6 +1,6 @@
 ---
 name: dither-maps-addons
-description: Write something that draws on top of a dither-maps map, such as markers, shapes, animated sprites, labels or regions. Use when no existing layer or feature (arcs, pins, flights, countries, weighted, daylight, graticule, beacons, scrim) does what's needed, or when adding a new feature to the dither-maps library itself. Covers the MapLayer contract, coordinates, animation, hit testing, matching the dither grid, the src/features folder convention, and testing.
+description: Write something that draws on top of a dither-maps map, such as markers, shapes, animated sprites, labels or regions. Use when no existing layer or feature (arcs, pins, flights, countries, weighted, daylight, graticule, beacons, scrim; devtools is for debugging) does what's needed, or when adding a new feature to the dither-maps library itself. Covers the MapLayer contract, coordinates, animation, hit testing, matching the dither grid, the src/features folder convention, and testing.
 ---
 
 # Write an add-on for dither-maps
@@ -9,7 +9,7 @@ Everything drawn over the land is a **layer**: an object implementing `MapLayer`
 
 Before writing one, check that the existing pieces can't do it with options:
 - `ArcsLayer` and `PinsLayer` (`<Arcs>`, `<Pins>`) are core.
-- `FlightsLayer`, `CountriesLayer`, `WeightedLayer`, `DaylightLayer`, `GraticuleLayer`, `BeaconsLayer` and `ScrimLayer` (`<Flights>`, `<Countries>`, `<Weighted>`, `<Daylight>`, `<Graticule>`, `<Beacons>`, `<Scrim>`) are features.
+- `FlightsLayer`, `CountriesLayer`, `WeightedLayer`, `DaylightLayer`, `GraticuleLayer`, `BeaconsLayer`, `ScrimLayer` and `DevtoolsLayer` (`<Flights>`, `<Countries>`, `<Weighted>`, `<Daylight>`, `<Graticule>`, `<Beacons>`, `<Scrim>`, `<Devtools>`) are features. `<Devtools />` is a panel of live numbers, including why the map is redrawing: add it while building a layer.
 - To draw in the land's own dither, use core's `ditherAmounts` (cells lit by an amount, 0 to 1) and `ditherLines` (lines as dotted or solid cells), with `cellGrid(layout, cell)` for the grid's size. Draw the canvas they return at the identity transform.
 
 ## Where it goes
@@ -52,7 +52,7 @@ type FrameState = {
 ```
 
 **How the frame loop works**, and what it means for you:
-- The map draws only when something asks it to. When your data changes, call `this.map?.invalidate()`, or nothing redraws.
+- The map draws only when something asks it to. When your data changes, call `this.map?.invalidate(this.id)`, or nothing redraws. The id names your layer as the frame's cause in devtools.
 - Each frame it calls every layer's `update`, then every layer's `draw`, in array order (later on top).
 - It keeps going while any `update` returns `true`, while the camera flies, or while the noise drifts. Return `true` only while you're actually animating. A layer that always returns `true` keeps the map rendering at 60fps forever.
 - Under `frozen`, jump to the end state and return `false`.
@@ -85,7 +85,7 @@ export class RangeRingsLayer implements MapLayer {
 	set(rings: { id: string; center: LonLat; km: number }[]) {
 		// precompute geography once per data change, not per frame
 		this.rings = rings.map((r) => ({ ...r, points: circle(r.center, r.km), grown: 0 }));
-		this.map?.invalidate();                                   // or nothing redraws
+		this.map?.invalidate(this.id);                            // or nothing redraws; the id names the cause
 	}
 
 	update(state: FrameState) {

@@ -45,13 +45,13 @@ export class ScrimLayer implements MapLayer {
 
 	setOptions(opts: Partial<ScrimOptions>) {
 		Object.assign(this.opts, opts);
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** The content to darken behind, in CSS pixels relative to the map's box. */
 	setRects(rects: Rect[]) {
 		this.rects = rects;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	get contentRects(): readonly Rect[] {

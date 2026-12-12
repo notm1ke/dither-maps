@@ -145,6 +145,8 @@ These are in order of impact:
 
 Maps off-screen pause on their own, and all maps share one WebGL context, so a page of many small maps is fine.
 
+To see what a map costs and why it keeps drawing, add `<Devtools />` inside it (from `dither-maps/react`) for a panel of live numbers: fps, frame time, the causes of each frame, each layer's time.
+
 ## Check it visually
 
 Don't tune blind. In the library repo, try the style in the docs: `bun run docs` in the background, open `/docs/customization`, and set the values in its story's controls, or take screenshots with `bun run shoot http://localhost:3000 <dir> /docs/customization`. In an app, screenshot the page.

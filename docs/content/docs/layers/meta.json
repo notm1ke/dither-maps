@@ -10,6 +10,7 @@
     "graticule",
     "beacons",
     "scrim",
-    "fit-bounds"
+    "fit-bounds",
+    "devtools"
   ]
 }

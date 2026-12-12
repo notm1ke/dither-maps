@@ -70,7 +70,7 @@ export class ArcsLayer implements MapLayer {
 
 	setOptions(opts: Partial<ArcsOptions>) {
 		Object.assign(this.opts, opts);
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** Replaces the arcs. An arc that keeps its id and ends keeps its place in its draw-in. */
@@ -84,7 +84,7 @@ export class ArcsLayer implements MapLayer {
 			next.set(arc.id, old && old.key === key ? old : { key, points: greatCircle(arc.from, arc.to), progress });
 		}
 		this.state = next;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	get items(): readonly Arc[] {
@@ -95,7 +95,7 @@ export class ArcsLayer implements MapLayer {
 	setHighlight(ids: Iterable<string> | null, colors: Record<string, string> | null = null) {
 		this.highlight = ids ? new Set(ids) : null;
 		this.highlightColors = colors;
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** The points along these arcs (all of them by default), for `map.fitBounds`. */

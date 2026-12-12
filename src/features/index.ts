@@ -6,3 +6,4 @@ export * from "./graticule";
 export * from "./weighted";
 export * from "./daylight";
 export * from "./scrim";
+export * from "./devtools";

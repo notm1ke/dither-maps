@@ -9,6 +9,7 @@ import { GraticuleLayer, type GraticuleOptions } from "../features/graticule";
 import { WeightedLayer, type WeightedOptions, type WeightedPoint } from "../features/weighted";
 import { DaylightLayer, type DaylightOptions } from "../features/daylight";
 import { ScrimLayer, type ScrimOptions } from "../features/scrim";
+import { DevtoolsLayer, type DevtoolsOptions } from "../features/devtools";
 import { MapContext, useMap } from "./context";
 import { Layer, type LayerProps } from "./layer";
 import { useLatest } from "./use-latest";
@@ -252,3 +253,20 @@ export const FitBounds = ({ points, arcs, padding, margin, maxZoom }: FitBoundsP
 
 	return null;
 };
+
+export type DevtoolsProps = Omit<DevtoolsOptions, "id"> & {
+	/** fixed once mounted. Default `"devtools"`. */
+	id?: string;
+};
+
+/**
+ * A panel of live numbers for debugging the map: frame rate and cost, why it's redrawing, the renderer and pixel ratio,
+ * the camera, the pointer, hit tests, and each layer's time. Where it goes in the JSX doesn't matter: it draws nothing
+ * on the map. The ref is the `DevtoolsLayer`, whose `snapshot()` gives the same numbers.
+ */
+export const Devtools = forwardRef<DevtoolsLayer, DevtoolsProps>(function Devtools(opts, ref) {
+	const [layer] = useState(() => new DevtoolsLayer(opts));
+	useImperativeHandle(ref, () => layer, [layer]);
+	useOptions(layer, opts);
+	return <Layer layer={layer} />;
+});

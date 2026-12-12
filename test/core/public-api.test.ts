@@ -12,7 +12,7 @@ test("the helpers the add-ons skill names are public", () => {
 });
 
 test("every feature's layer comes from dither-maps/features", () => {
-	for (const name of ["BeaconsLayer", "CountriesLayer", "DaylightLayer", "FlightsLayer", "GraticuleLayer", "ScrimLayer", "WeightedLayer"]) {
+	for (const name of ["BeaconsLayer", "CountriesLayer", "DaylightLayer", "DevtoolsLayer", "FlightsLayer", "GraticuleLayer", "ScrimLayer", "WeightedLayer"]) {
 		expect(typeof (features as Record<string, unknown>)[name], name).toBe("function");
 	}
 });

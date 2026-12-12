@@ -213,3 +213,77 @@ describe("look and lifecycle", () => {
 		expect(map.render(0.1)).toBe(false);
 	});
 });
+
+describe("frame and hit reports", () => {
+	test("each frame says why it was drawn and what keeps the map going", () => {
+		const map = makeMap();
+		const frames: import("../../src/engine").FrameReport[] = [];
+		map.onFrame((f) => frames.push(f));
+		const layer = spyLayer("planes", [], null, 2);
+		map.addLayer(layer);
+		map.render(1 / 60);
+		expect(frames[0].causes).toEqual(["layers"]);
+		expect(frames[0].awake).toEqual(["planes"]);
+		expect(frames[0].layers.map((l) => l.id)).toEqual(["planes"]);
+		// the animation that asked for the next frame is that frame's cause
+		map.render(1 / 60);
+		expect(frames[1].causes).toEqual(["planes"]);
+		run(map);
+		expect(frames.at(-1)!.awake).toEqual([]);
+	});
+
+	test("a resize is a cause, and so is drifting noise; a direct render with no reason says so", () => {
+		const map = makeMap({ style: "hero" });
+		const frames: import("../../src/engine").FrameReport[] = [];
+		map.onFrame((f) => frames.push(f));
+		map.resize(800, 600, 1);
+		expect(frames[0].causes).toEqual(["resize"]);
+		expect(frames[0].rebuilt && frames[0].reshaded).toBe(true);
+		expect(frames[0].awake).toEqual(["noise"]);
+		map.render(1 / 60);
+		expect(frames[1].causes).toEqual(["noise"]);
+		expect(frames[1].rebuilt).toBe(false);
+
+		const still = makeMap();
+		const more: import("../../src/engine").FrameReport[] = [];
+		still.onFrame((f) => more.push(f));
+		still.render();
+		expect(more[0].causes).toEqual(["render"]);
+	});
+
+	test("a layer names itself when its data changes; an unnamed invalidate is 'invalidate'", () => {
+		const map = makeMap();
+		const frames: import("../../src/engine").FrameReport[] = [];
+		map.onFrame((f) => frames.push(f));
+		map.invalidate("arcs");
+		map.invalidate();
+		map.setStyle({ landDensity: 0.5 });
+		map.render();
+		expect(frames[0].causes).toEqual(["arcs", "invalidate", "style"]);
+	});
+
+	test("nothing is timed or kept once no one listens", () => {
+		const map = makeMap();
+		const frames: unknown[] = [];
+		const stop = map.onFrame((f) => frames.push(f));
+		stop();
+		map.invalidate("arcs");
+		map.render();
+		expect(frames).toEqual([]);
+		const again = map.onFrame((f) => frames.push(f));
+		map.render();
+		expect((frames[0] as { causes: string[] }).causes).toEqual(["render"]);
+		again();
+	});
+
+	test("hit tests are reported with what they found", () => {
+		const map = makeMap();
+		map.addLayer(spyLayer("pins", [], "JFK"));
+		const hits: import("../../src/engine").HitReport[] = [];
+		map.onHitTest((r) => hits.push(r));
+		expect(map.hitTest(10, 20)).toEqual({ layer: "pins", id: "JFK" });
+		expect(hits).toHaveLength(1);
+		expect(hits[0]).toMatchObject({ x: 10, y: 20, hit: { layer: "pins", id: "JFK" } });
+		expect(hits[0].ms).toBeGreaterThanOrEqual(0);
+	});
+});

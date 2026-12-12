@@ -58,7 +58,7 @@ export class BeaconsLayer implements MapLayer {
 
 	setOptions(opts: Partial<BeaconsOptions>) {
 		Object.assign(this.opts, opts);
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	/** Replaces the beacons: new ones fade in, missing ones fade out. */
@@ -69,7 +69,7 @@ export class BeaconsLayer implements MapLayer {
 			const old = this.shown.get(beacon.id);
 			this.shown.set(beacon.id, { beacon, amount: old?.amount ?? 0, leaving: false });
 		}
-		this.map?.invalidate();
+		this.map?.invalidate(this.id);
 	}
 
 	update(state: FrameState) {
