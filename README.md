@@ -1,8 +1,8 @@
-![dither-maps: dithered world maps for React and the canvas](.github/hero.png)
+![dither-maps: dithered world maps for React and the canvas](https://raw.githubusercontent.com/notm1ke/dither-maps/master/.github/hero.png)
 
 # dither-maps
 
-![version badge](https://img.shields.io/badge/version-0.1.0-8a7be0)
+[![npm version](https://img.shields.io/npm/v/dither-maps?color=8a7be0)](https://www.npmjs.com/package/dither-maps)
 
 dither-maps is a TypeScript library for drawing dithered world maps on a canvas.
 
@@ -28,6 +28,8 @@ bun run pack        # dither-maps.tgz, to try a build in an app before publishin
 ```
 
 New add-ons go in `src/features/<name>/`. See [AGENTS.md](./AGENTS.md).
+
+To release, bump `version` in `package.json`, push it, and publish a GitHub release tagged `v<version>`. The Publish workflow puts it on npm with provenance. A prerelease version (`1.0.0-beta.1`) goes out under the `next` tag.
 
 ## License
 
