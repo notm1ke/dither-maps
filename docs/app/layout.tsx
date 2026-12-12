@@ -2,6 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import type { Metadata } from 'next';
 import { GeistMono } from 'geist/font/mono';
 import { GeistPixelSquare } from 'geist/font/pixel';
+import { OpenPanelComponent } from '@openpanel/nextjs';
 import { GeistSans } from 'geist/font/sans';
 import './global.css';
 
@@ -22,6 +23,16 @@ export default function Layout({ children }: LayoutProps<'/'>) {
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${GeistPixelSquare.variable}`} suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
         <RootProvider>{children}</RootProvider>
+        {/* only where NEXT_PUBLIC_LIVE is "true" (production), so local and preview builds send nothing */}
+        <OpenPanelComponent
+          apiUrl="/api/op"
+          scriptUrl={process.env.NEXT_PUBLIC_OPENPANEL_CDN_URL}
+          clientId={process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID ?? ''}
+          disabled={process.env.NEXT_PUBLIC_LIVE !== 'true'}
+          trackScreenViews
+          trackOutgoingLinks
+          trackAttributes
+        />
       </body>
     </html>
   );
