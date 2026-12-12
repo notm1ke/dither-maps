@@ -18,7 +18,8 @@ jobs:
     # npm's trusted publisher names this environment; add required reviewers to it in the repo settings to gate releases
     environment: npm
     steps:
-      - uses: actions/checkout@v5
+      # v6 and later detect a SHA-256 repository (this one) and init to match; v5 fetches into a SHA-1 repo and fails
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
