@@ -12,6 +12,9 @@ const siteUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  // the home page is just the name; a docs page's title (from its front matter) gets the name after it
+  title: { default: 'dither-maps', template: '%s | dither-maps' },
+  description: 'A TypeScript library for dithered world maps on a canvas, with layers for routes, pins, planes, countries and more.',
 };
 
 export default function Layout({ children }: LayoutProps<'/'>) {
