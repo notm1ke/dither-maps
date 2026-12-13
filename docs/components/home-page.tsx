@@ -55,9 +55,17 @@ export function HomePage() {
           >
             Get started
           </Link>
-          <code className="inline-flex h-10 items-center rounded-md border bg-fd-background/70 px-4 font-mono text-sm backdrop-blur">
-            bun install dither-maps
-          </code>
+          <a
+            href="https://www.npmjs.com/package/dither-maps"
+            data-track="npm_click"
+            className="inline-flex h-10 items-center gap-2.5 rounded-md border bg-fd-background/70 px-4 font-mono text-sm backdrop-blur transition-colors hover:bg-fd-accent"
+          >
+            <svg viewBox="0 0 2500 2500" className="size-4 shrink-0 rounded-[2px]" aria-hidden="true">
+              <path fill="#c00" d="M0 0h2500v2500H0z" />
+              <path fill="#fff" d="M1241.5 268.5h-973v1962.9h972.9V763.5h495v1467.9h495V268.5z" />
+            </svg>
+            dither-maps
+          </a>
         </div>
       </HeroMap>
 
