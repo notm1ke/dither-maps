@@ -118,9 +118,11 @@ describe("flights", () => {
 			const advance = (pointer: { x: number; y: number; amount: number } | null) => {
 				const { layer, at } = flying({ pointerEmphasis: {} });
 				layer.attach(pointerMap(pointer ? { ...pointer, x: at.x, y: at.y } : null));
-				for (let i = 0; i < 30; i++) layer.update(frame({ dt: 1 / 60 }));
+				// each plane gets a random pace: pinned, so neither run lands (and starts over) while it's measured
+				layer.planes[0].pace = 1;
+				for (let i = 0; i < 20; i++) layer.update(frame({ dt: 1 / 60 }));
 				const before = layer.planes[0].progress;
-				for (let i = 0; i < 30; i++) layer.update(frame({ dt: 1 / 60 }));
+				for (let i = 0; i < 10; i++) layer.update(frame({ dt: 1 / 60 }));
 				return layer.planes[0].progress - before;
 			};
 			const free = advance(null);
