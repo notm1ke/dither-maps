@@ -62,6 +62,9 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 	let hoverKey = "";
 	let pending = 0;
 	let over = false;
+	// where the pointer is in the map's box, ignored or not: `map.pointer` keeps the last point layers were given, which
+	// over ignored content is stale, so rehovering from it would light up what's under that old point
+	let at: { x: number; y: number } | null = null;
 	const cleanups: Array<() => void> = [];
 	const listen = <E extends Event>(target: EventTarget, type: string, handler: (e: E) => void, options?: AddEventListenerOptions) => {
 		target.addEventListener(type, handler as EventListener, options);
@@ -81,6 +84,7 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 		if (!now) {
 			last = null;
 			over = false;
+			at = null;
 			setHover(null, null);
 			map.setPointer(null);
 			map.goHome();
@@ -124,6 +128,7 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 
 	const leave = () => {
 		over = false;
+		at = null;
 		cancelAnimationFrame(pending);
 		map.setPointer(null);
 		if (!last) setHover(null, null);
@@ -146,6 +151,7 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 			return;
 		}
 		over = true;
+		at = { x, y };
 		// over content `ignore` covers, or while dragging, layers don't follow the pointer either (planes stop reacting
 		// to it), easing off as they would when it leaves
 		map.setPointer(dragging || opts.ignore?.(x, y) ? null : { x, y });
@@ -213,11 +219,11 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 	if (rehover) {
 		cleanups.push(
 			map.onFrame((frame) => {
-				if (!over || last || !enabled) return;
+				if (!over || last || !enabled || !at) return;
 				// the view moved, or a layer animated (not just the noise drifting)
 				if (!frame.rebuilt && !frame.awake.some((reason) => reason !== "noise")) return;
-				const { x, y } = map.pointer;
-				testHover(x, y);
+				// from the real point, not `map.pointer`: over ignored content this clears the hover, as it should
+				testHover(at.x, at.y);
 			}),
 		);
 	}

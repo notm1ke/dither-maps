@@ -165,6 +165,40 @@ describe("interaction", () => {
 		expect(hovers.at(-1)).toBeNull();
 	});
 
+	test("rehover over ignored content keeps nothing hovered, even as layers animate", () => {
+		const map = makeMap();
+		// hits everywhere; animates (so the frame rehovers) once per `tick`
+		let animating = 0;
+		map.addLayer({ id: "everywhere", draw() {}, update: () => animating-- > 0, hitTest: (x) => `at ${Math.round(x / 100)}` });
+		const tick = () => {
+			animating = 1;
+			map.render();
+		};
+		map.render();
+		const element = stubElement();
+		const hovers: Array<Hit | null> = [];
+		attachInteraction(map, { rehover: true, ignore: (x) => x < 100, onHover: (hit) => hovers.push(hit) }, element as never);
+		element.fire("pointermove", { clientX: 200, clientY: 50 });
+		expect(hovers.at(-1)).toEqual({ layer: "everywhere", id: "at 2" });
+		element.fire("pointermove", { clientX: 50, clientY: 50 });
+		expect(hovers.at(-1)).toBeNull();
+		const count = hovers.length;
+		tick();
+		tick();
+		expect(hovers.length).toBe(count);
+
+		// a drag let go over ignored content: the same
+		element.fire("pointermove", { clientX: 300, clientY: 50 });
+		expect(hovers.at(-1)).toEqual({ layer: "everywhere", id: "at 3" });
+		element.fire("pointerdown", { clientX: 300, clientY: 50 });
+		element.fire("pointermove", { clientX: 150, clientY: 50 });
+		element.fire("pointermove", { clientX: 50, clientY: 50 });
+		element.fire("pointerup", { clientX: 50, clientY: 50 });
+		tick();
+		tick();
+		expect(hovers.at(-1)).toBeNull();
+	});
+
 	test("detaching removes every listener and forgets the pointer", () => {
 		const { map, element, pin, detach } = setup({ rehover: true });
 		element.fire("pointermove", pin);
