@@ -1,6 +1,6 @@
 'use client';
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
-import { Tooltip, type TooltipProps } from 'dither-maps/react';
+import { createContext, useContext, useId, useSyncExternalStore, type ReactNode } from 'react';
+import { Scrim, Tooltip, type TooltipProps } from 'dither-maps/react';
 import { AIRPORTS, CITIES, distanceKm, type Iata } from './data';
 
 export { AIRPORTS, CITIES, ROUTES, distanceKm, ll, routesOf, type Iata } from './data';
@@ -62,6 +62,23 @@ export const RouteTip = ({ id }: { id: string }) => {
         {from} → {to}
       </span>{' '}
       <span className="text-fd-muted-foreground">{distanceKm(AIRPORTS[from], AIRPORTS[to]).toLocaleString('en-US')} km</span>
+    </>
+  );
+};
+
+/**
+ * A demo's hint in a corner, over a small scrim in the page's color so it reads over busy land. Goes inside
+ * `<DitherMap>`: the scrim is a layer, kept to this hint by its own id.
+ */
+export const Hint = ({ children, className = 'left-3 top-2' }: { children: ReactNode; className?: string }) => {
+  const id = useId();
+  const theme = useInk();
+  return (
+    <>
+      <Scrim id={`hint${id}`} target={`[data-hint="${id}"]`} color={theme.page} strength={0.85} blur={16} pad={10} />
+      <span data-hint={id} className={`pointer-events-none absolute font-mono text-xs text-fd-muted-foreground ${className}`}>
+        {children}
+      </span>
     </>
   );
 };

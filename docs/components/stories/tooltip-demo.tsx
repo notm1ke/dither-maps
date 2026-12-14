@@ -2,7 +2,7 @@
 import type { Arc } from 'dither-maps';
 import { Arcs, Countries, DitherMap, FitBounds, Pins, Tooltip, useTooltip } from 'dither-maps/react';
 import type { Hit } from 'dither-maps';
-import { AirportTip, Frame, ll, RouteTip, Tip, useInk } from './shared';
+import { AirportTip, Frame, Hint, ll, RouteTip, Tip, useInk } from './shared';
 
 const ARCS: Arc[] = [
   { id: 'JFK-LHR', from: ll('JFK'), to: ll('LHR'), weight: 0.7 },
@@ -51,8 +51,8 @@ export function TooltipDemo({ look = 'default', layers = 'all' }: TooltipDemoPro
         {look === 'default' && <Tooltip layer={layer}>{(hit) => <Content hit={hit} />}</Tooltip>}
         {look === 'class' && <Tip layer={layer}>{(hit) => <Content hit={hit} />}</Tip>}
         {look === 'custom' && <CustomTooltip layer={layer} />}
+        <Hint>hover a pin, an arc or a country</Hint>
       </DitherMap>
-      <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">hover a pin, an arc or a country</span>
     </Frame>
   );
 }

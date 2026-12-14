@@ -1,6 +1,6 @@
 'use client';
 import { DitherMap, Weighted } from 'dither-maps/react';
-import { AIRPORTS, AirportTip, Frame, Tip, useInk, type Iata } from './shared';
+import { AIRPORTS, AirportTip, Frame, Hint, Tip, useInk, type Iata } from './shared';
 
 // made-up visitors per airport, for something to look at
 const VISITS: Partial<Record<Iata, number>> = {
@@ -36,7 +36,7 @@ export function WeightedDemo({ radius = 900, alpha, landOnly = true, color }: We
             </>
           )}
         </Tip>
-        <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">hover the warm spots</span>
+        <Hint>hover the warm spots</Hint>
       </DitherMap>
     </Frame>
   );

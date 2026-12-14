@@ -2,7 +2,7 @@
 import type { Camera } from 'dither-maps';
 import { DitherMap, Pins, useMap, type DitherMapInstance } from 'dither-maps/react';
 import { useEffect, useRef, useState } from 'react';
-import { AIRPORTS, Frame, type Iata, ll, useInk } from './shared';
+import { AIRPORTS, Frame, type Iata, ll, useInk, Hint } from './shared';
 
 const CITIES: Iata[] = ['SFO', 'JFK', 'LHR', 'IST', 'SIN', 'SYD'];
 
@@ -24,9 +24,9 @@ function CameraReadout() {
   }, [map]);
   if (!camera) return null;
   return (
-    <div className="pointer-events-none absolute top-2 left-3 font-mono text-xs text-fd-muted-foreground">
+    <Hint>
       zoom {camera.zoom.toFixed(2)} · {camera.centerLon.toFixed(1)}°, {camera.centerLat.toFixed(1)}°
-    </div>
+    </Hint>
   );
 }
 

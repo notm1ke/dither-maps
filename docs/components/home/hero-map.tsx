@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { HERO_STYLE } from 'dither-maps';
 import { Countries, DitherMap, Flights, Scrim, heroHome } from 'dither-maps/react';
-import { AIRPORTS, ROUTES, useInk } from '../stories/shared';
+import { AIRPORTS, Hint, ROUTES, useInk } from '../stories/shared';
 
 /**
  * The home page's hero: the library drawing its own landing page. Planes fly the routes, the country under the pointer
@@ -30,10 +30,8 @@ export function HeroMap({ children }: { children: ReactNode }) {
             airportMarkers={{ color: theme.ink }}
           />
           <Scrim color={theme.page} />
+          <Hint className="top-3 right-4">{hovered ?? 'hover a country'}</Hint>
         </DitherMap>
-        <span className="pointer-events-none absolute top-3 right-4 font-mono text-xs text-fd-muted-foreground">
-          {hovered ?? 'hover a country'}
-        </span>
       </div>
       {/* over the map from sm up, with the scrim behind it; under the map on a phone, where it would cover it all */}
       <div className="p-6 sm:pointer-events-none sm:absolute sm:inset-0 sm:flex sm:items-end sm:p-10">

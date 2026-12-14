@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { Arc } from 'dither-maps';
 import { Arcs, DitherMap, FitBounds, Pins } from 'dither-maps/react';
-import { Frame, ll, RouteTip, Tip, useInk } from './shared';
+import { Frame, Hint, ll, RouteTip, Tip, useInk } from './shared';
 
 const ARCS: Arc[] = [
   { id: 'JFK-IST', from: ll('JFK'), to: ll('IST'), weight: 0.8 },
@@ -45,8 +45,8 @@ export function ArcsDemo({ color, width = 1, activeWidth = 2, drawIn = 1.2, high
         />
         <FitBounds arcs={ARCS} margin={24} />
         <Tip layer="arcs">{(hit) => <RouteTip id={hit.id} />}</Tip>
+        <Hint>hover an arc</Hint>
       </DitherMap>
-      <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">hover an arc</span>
     </Frame>
   );
 }
