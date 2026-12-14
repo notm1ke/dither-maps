@@ -342,7 +342,10 @@ export class DitherMap {
 		this._padding = { top: 0, right: 0, bottom: 0, left: 0, ...padding };
 	}
 
-	/** The interaction reports the pointer here (CSS pixels in the map's box); `null` when it leaves. Layers read `pointer`. */
+	/**
+	 * The interaction reports the pointer here (CSS pixels in the map's box); `null` when it leaves, is over content
+	 * `ignore` covers, or is dragging the map. Layers read `pointer`.
+	 */
 	setPointer(at: { x: number; y: number } | null) {
 		const state = this.pointerState;
 		const to = at ? 1 : 0;

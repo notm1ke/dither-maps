@@ -162,7 +162,7 @@ With `wrap={{ margin }}`, longitude isn't wrapped, so `camera.centerLon` can rea
 ```
 
 - `enabled` turns it all on only while a function, or a media query like `'(hover: hover) and (pointer: fine)'`, holds. When it stops holding, the hover clears and the map flies home.
-- `ignore(x, y)` treats points as not over the map, for hover and click: where content sits over it, say.
+- `ignore(x, y)` treats points as not over the map, for hover, click and `map.pointer`: where content sits over it, say, or everywhere while a dialog is open. Layers that follow the pointer (planes with `pointerEmphasis`) ease off there, and during a drag.
 - `trackPointer: window` follows the pointer over the whole page, for when content covers the map and takes its events.
 - `map.pointer` is where the pointer is, with an `amount` that eases to 1 while it's over the map and back to 0 after. Layers read it: [Flights](/docs/layers/flights#planes-near-the-pointer) slows the planes near it.
 - Function options are called as last rendered, so an inline arrow is fine.

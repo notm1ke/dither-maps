@@ -65,6 +65,26 @@ describe("interaction", () => {
 		expect(clicks).toEqual([]);
 	});
 
+	test("ignore and a drag keep the pointer from layers: it eases off, and comes back after", () => {
+		const { map, element, pin } = setup({ ignore: (x) => x < 100 });
+		element.fire("pointermove", pin);
+		expect((map as unknown as { pointerState: { to: number } }).pointerState.to).toBe(1);
+		// over ignored content
+		element.fire("pointermove", { clientX: 50, clientY: pin.clientY });
+		expect((map as unknown as { pointerState: { to: number } }).pointerState.to).toBe(0);
+		element.fire("pointermove", pin);
+		expect((map as unknown as { pointerState: { to: number } }).pointerState.to).toBe(1);
+		// a drag
+		element.fire("pointerdown", pin);
+		element.fire("pointermove", { clientX: pin.clientX + 30, clientY: pin.clientY });
+		expect((map as unknown as { pointerState: { to: number } }).pointerState.to).toBe(0);
+		element.fire("pointermove", { clientX: pin.clientX + 60, clientY: pin.clientY });
+		expect((map as unknown as { pointerState: { to: number } }).pointerState.to).toBe(0);
+		element.fire("pointerup", { clientX: pin.clientX + 60, clientY: pin.clientY });
+		expect((map as unknown as { pointerState: { to: number } }).pointerState.to).toBe(1);
+		expect(map.pointer.x).toBeCloseTo(pin.clientX + 60);
+	});
+
 	test("cursor as a function decides which hits get the pointer cursor", () => {
 		const { element, pin, hovers } = setup({ cursor: (hit) => hit.layer !== "pins" });
 		element.fire("pointermove", pin);

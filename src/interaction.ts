@@ -21,7 +21,7 @@ export type InteractionOptions = {
 	 * the hover is cleared and the map flies home. Default: always.
 	 */
 	enabled?: (() => boolean) | string;
-	/** points (CSS pixels in the map's box) to treat as not over the map, for hover and click: content laid over it, say */
+	/** points (CSS pixels in the map's box) to treat as not over the map, for hover, click and `map.pointer`: content laid over it, say */
 	ignore?: (x: number, y: number) => boolean;
 	/** `cursor: pointer` over anything hit (default true), or only over the hits this returns true for */
 	cursor?: boolean | ((hit: Hit) => boolean);
@@ -146,7 +146,9 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 			return;
 		}
 		over = true;
-		map.setPointer({ x, y });
+		// over content `ignore` covers, or while dragging, layers don't follow the pointer either (planes stop reacting
+		// to it), easing off as they would when it leaves
+		map.setPointer(dragging || opts.ignore?.(x, y) ? null : { x, y });
 		if (!last && e.pointerType !== "touch") hover(x, y);
 	};
 	const move = (e: PointerEvent) => {
@@ -157,6 +159,7 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 		if (pan && moved > DRAG_THRESHOLD) {
 			if (!dragging) {
 				dragging = true;
+				map.setPointer(null);
 				opts.onDrag?.(true);
 			}
 			if (!opts.keepHoverWhileDragging) setHover(null, null);
@@ -171,6 +174,9 @@ export const attachInteraction = (map: DitherMap, opts: InteractionOptions = {},
 		if (dragging) {
 			dragging = false;
 			opts.onDrag?.(false);
+			// back to following the pointer where the drag let go, if that's over the map
+			const at = local(e);
+			if (at.inside && over && e.type !== "pointercancel" && !opts.ignore?.(at.x, at.y)) map.setPointer({ x: at.x, y: at.y });
 		}
 		if (cursor && element.style.cursor === "grabbing") element.style.cursor = "";
 		if (!wasClick || e.type === "pointercancel" || !answers(e)) return;
