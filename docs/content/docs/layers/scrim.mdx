@@ -32,6 +32,18 @@ export function Hero() {
 - `target` is a selector anywhere on the page. The scrim follows the elements as they and the map resize.
 - Its color defaults to the map's `background`.
 
+## Padding
+
+The text covers part of the map. `padding` sets the map's [padding](/docs/controlling-the-map#limits) to the area right of it, and keeps it there as the text moves, so framing and the `wrap` limit keep clear of the text:
+
+```tsx
+<Scrim target="[data-map-scrim]" padding={{ gap: 32, top: 48, right: 32, bottom: 48 }} />
+```
+
+- The padding starts `gap` pixels right of the content's right edge (default 32). `top`, `right` and `bottom` are the other sides.
+- It never leaves less than `minFree` of the map (default 0.4) clear, so wide content on a narrow screen doesn't squeeze the map to nothing.
+- Without React, `layer.padding()` gives the same padding to pass to `map.setPadding()` yourself.
+
 ## Props
 
 <auto-type-table path="../types.ts" name="ScrimProps" />

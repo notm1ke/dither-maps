@@ -1,5 +1,7 @@
 export { DitherMap, type DitherMapProps } from "./dither-map";
 export { useMap } from "./context";
+export { useHover, type HoverState } from "./hover";
+export { Tooltip, useTooltip, placeTooltip, type TooltipProps, type UseTooltipOptions, type TooltipPlacement } from "./tooltip";
 export { Layer, type LayerProps } from "./layer";
 export {
 	Arcs,

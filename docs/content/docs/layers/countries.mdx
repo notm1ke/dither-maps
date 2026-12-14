@@ -46,7 +46,9 @@ export function ClickToZoom() {
 
 `countryAt(lon, lat)` names the country at a point, with no map at all.
 
-Finer outlines load once the map is zoomed in, about 1 MB. Set `detail={false}` to never load them.
+Finer outlines load once the map is zoomed in, about 1 MB. Set `detail={false}` to never load them, or `detail="idle"` to fetch them early, while the browser is idle, so the first zoom in is already sharp.
+
+Highlights fade over `fade` seconds (default 0.25). `fade={{ in: 0.1, out: 0.4 }}` takes a different time each way, and `fade={{ in: 14, out: 8, curve: 'exp' }}` eases instead, at those rates per second: quick to start, slow to settle.
 
 ## Borders
 

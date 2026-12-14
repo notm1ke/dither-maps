@@ -32,6 +32,19 @@ describe("geo", () => {
 		expect(wrap180(540)).toBe(-180);
 	});
 
+	test("cameraToFit with fill fills that fraction of the padded box", () => {
+		const points: [number, number][] = [
+			[-20, 0],
+			[20, 0],
+		];
+		const half = cameraToFit(points, 1200, 800, { fill: 0.5 })!;
+		const whole = cameraToFit(points, 1200, 800, { fill: 1 })!;
+		expect(whole.zoom / half.zoom).toBeCloseTo(2);
+		// 40° of longitude across half of 1200 pixels
+		const layout = createLayout(1200, 800, 1, half);
+		expect(layout.project(20, 0)[0] - layout.project(-20, 0)[0]).toBeCloseTo(600, 3);
+	});
+
 	test("cameraToFit centers on the points", () => {
 		const camera = cameraToFit([[-74, 40.7], [-0.45, 51.47]], 1200, 800)!;
 		expect(camera.zoom).toBeGreaterThan(1);

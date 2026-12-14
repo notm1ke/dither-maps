@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import type { Pin, PinsLayer } from 'dither-maps';
 import { DitherMap, Pins } from 'dither-maps/react';
-import { AIRPORTS, Frame, type Iata, useInk } from './shared';
+import { AIRPORTS, AirportTip, Frame, type Iata, Tip, useInk } from './shared';
 
 export interface PinsDemoProps {
   /** pins and labels; follows the docs theme when empty */
@@ -34,8 +34,9 @@ export function PinsDemo({ ink, size = 5, shape = 'square', labels = true, halo 
     <Frame>
       <DitherMap mapStyle={{ landColor: theme.land, landAlpha: theme.alpha }} home={{ zoom: 1.1, centerLon: -20, centerLat: 30 }} interactive style={{ height: '100%' }}>
         <Pins ref={layer} pins={pins} ink={ink || theme.ink} halo={halo ? theme.halo : null} labels={labels} onClick={(id) => layer.current?.pulse(id)} />
+        <Tip>{(hit) => <AirportTip code={hit.id} />}</Tip>
       </DitherMap>
-      <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">click a pin to pulse it</span>
+      <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">hover a pin, click it to pulse it</span>
     </Frame>
   );
 }

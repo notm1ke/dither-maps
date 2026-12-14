@@ -3,6 +3,7 @@ import type { LonLat } from "../../geo";
 import { createPanel, panelModel, type History } from "./panel";
 import { register, summarize, type DevtoolsEntry, type Recording } from "./registry";
 import { DevtoolsStats, type DevtoolsSnapshot } from "./stats";
+import { applyOptions } from "../../options";
 
 export type DevtoolsOptions = {
 	id?: string;
@@ -26,6 +27,9 @@ const FRAMES_KEPT = 200;
 
 const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
+/** what an option goes back to when it's not given */
+const DEFAULTS: Required<Omit<DevtoolsOptions, "id">> = { corner: "bottom-right", open: false, expose: true };
+
 /**
  * A panel of live numbers for debugging a map: frame rate and cost, why each frame was drawn and what keeps the map
  * awake, the renderer and pixel ratio, the camera, the pointer, hit tests, and each layer's time. It draws nothing on
@@ -45,7 +49,7 @@ export class DevtoolsLayer implements MapLayer {
 
 	constructor(opts: DevtoolsOptions = {}) {
 		this.id = opts.id ?? "devtools";
-		this.opts = { corner: opts.corner ?? "bottom-right", open: opts.open ?? false, expose: opts.expose ?? true };
+		this.opts = applyOptions({ ...DEFAULTS }, opts, DEFAULTS);
 		this.stats = new DevtoolsStats(new Set([this.id]));
 	}
 
@@ -155,7 +159,7 @@ export class DevtoolsLayer implements MapLayer {
 
 	setOptions(opts: Partial<Omit<DevtoolsOptions, "id">>) {
 		const openChanged = opts.open !== undefined && opts.open !== this.opts.open;
-		this.opts = { ...this.opts, ...opts };
+		applyOptions(this.opts, opts, DEFAULTS);
 		this.panel?.place(this.opts.corner);
 		if (openChanged) this.panel?.setOpen(this.opts.open);
 		if (this.map && this.opts.expose && !this.exposed) this.expose(this.map);

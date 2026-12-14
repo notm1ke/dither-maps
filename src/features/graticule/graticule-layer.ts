@@ -4,6 +4,7 @@ import { ditherLines, type CellLineStyle } from "../../dither/cells";
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import type { Layout } from "../../geo";
 import { layoutProjection } from "../../projection";
+import { applyOptions } from "../../options";
 
 export type GraticuleOptions = {
 	id?: string;
@@ -51,7 +52,7 @@ export class GraticuleLayer implements MapLayer {
 
 	constructor(opts: GraticuleOptions = {}) {
 		this.id = opts.id ?? "graticule";
-		this.opts = { ...opts };
+		this.opts = applyOptions({}, opts);
 	}
 
 	attach(map: DitherMap) {
@@ -63,7 +64,7 @@ export class GraticuleLayer implements MapLayer {
 	}
 
 	setOptions(opts: Partial<GraticuleOptions>) {
-		Object.assign(this.opts, opts);
+		applyOptions(this.opts, opts);
 		this.raster = null;
 		this.map?.invalidate(this.id);
 	}

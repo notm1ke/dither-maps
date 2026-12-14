@@ -40,4 +40,24 @@ describe("scrim", () => {
 		layer.draw(ctx, frame());
 		expect(ctx.drawImage).not.toHaveBeenCalled();
 	});
+
+	test("padding keeps clear of the content, but leaves some of the map free", () => {
+		const layer = new ScrimLayer();
+		const map = { invalidate() {}, currentLayout: { width: 1000 }, setPadding: vi.fn() };
+		layer.attach(map as never);
+		expect(layer.padding()).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+		layer.setRects([{ x: 20, y: 20, width: 300, height: 120 }]);
+		expect(layer.padding()).toEqual({ top: 0, right: 0, bottom: 0, left: 352 });
+		expect(layer.padding({ gap: 0, top: 48 })).toEqual({ top: 48, right: 0, bottom: 0, left: 320 });
+		layer.setRects([{ x: 0, y: 0, width: 900, height: 100 }]);
+		expect(layer.padding().left).toBe(600);
+	});
+
+	test("the padding option keeps the map's padding up to date", () => {
+		const setPadding = vi.fn();
+		const layer = new ScrimLayer({ padding: { gap: 10 } });
+		layer.attach({ invalidate() {}, currentLayout: { width: 1000 }, setPadding } as never);
+		layer.setRects([{ x: 0, y: 0, width: 200, height: 100 }]);
+		expect(setPadding).toHaveBeenLastCalledWith({ top: 0, right: 0, bottom: 0, left: 210 });
+	});
 });

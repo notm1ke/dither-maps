@@ -72,8 +72,11 @@ export function ThemedMap({ dark, arcs, pins }: { dark: boolean; arcs: Arc[]; pi
 ## The View
 
 - `home` is the resting view, and what the noise is anchored to. Pass a function of the box's size to give phones their own view, like `heroHome`.
-- `minZoom` and `maxZoom` default to 1 and 40. Raise `minZoom` to keep people in a region.
+- `minZoom` and `maxZoom` default to 1 and 40. Raise `minZoom` to keep people in a region, or set it to `"home"`.
 - `camera` flies there whenever it changes.
+- `wrap`, `homeSnap` and `padding` keep the camera in bounds: see [Limits](/docs/controlling-the-map#limits).
+- A layer's props can change at any time. Take one away, or set it to `undefined`, and the layer goes back to that option's default.
+- Other attributes go on the map's `<div>`: `aria-hidden` for a decorative map, `data-*`, `id`. It's `position: relative` unless `style` sets a `position`. With a `className`, the class can position it, as Tailwind's `absolute` does; if it doesn't, the map makes it relative once mounted.
 
 For anything else, get the engine from the `ref`, or from `useMap()` in a component inside the map:
 
@@ -98,6 +101,7 @@ In order of impact:
 3. `maxDpr={1}` for large backgrounds.
 4. Fewer planes.
 5. `detail={false}`, so the 1:50m coastline never loads.
+6. `freezeOnCpu`: without WebGL 2 the map draws on the CPU, and this holds it still there, as under reduced motion.
 
 Maps that are scrolled out of view pause, and every map on the page shares one WebGL context. To see what a map costs and why it's drawing, add [Devtools](/docs/layers/devtools).
 
@@ -110,5 +114,5 @@ The noise patches move with the world when you drag, but the Bayer dots stay fix
 The world outlines come with the package, so the map needs no network requests of its own:
 
 - The 1:110m outlines are inline, and draw the world at every zoom.
-- The 1:50m outlines are lazy chunks of about 0.5 MB each, loaded only after zooming in. `detail={false}` turns them off.
+- The 1:50m outlines are lazy chunks of about 0.5 MB each, loaded only after zooming in. `detail={false}` turns them off, and `detail="idle"` fetches them early, while the browser is idle.
 - The only runtime dependencies are `d3-geo` and `topojson-client`.

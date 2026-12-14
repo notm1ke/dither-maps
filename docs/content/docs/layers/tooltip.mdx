@@ -1,0 +1,117 @@
+---
+title: Tooltip
+description: Show what's under the pointer in a box that follows it, with the built-in tooltip or a component of your own.
+icon: SquareDashedMousePointer
+---
+
+import { story } from '@/components/stories/tooltip.story';
+
+<story.WithControl />
+
+## Usage
+
+Put `<Tooltip>` anywhere inside the map, and give it a function that says what to show for a hit:
+
+```tsx twoslash
+'use client';
+import { DitherMap, Pins, Tooltip } from 'dither-maps/react';
+
+const pins = [
+  { id: 'JFK', lon: -73.78, lat: 40.64 },
+  { id: 'LHR', lon: -0.45, lat: 51.47 },
+];
+
+export function PinTooltips() {
+  return (
+    <DitherMap style={{ height: 400 }}>
+      <Pins pins={pins} />
+      <Tooltip layer="pins">{(hit) => `Airport ${hit.id}`}</Tooltip>
+    </DitherMap>
+  );
+}
+```
+
+- A hit is a layer's `id` and an item's id in it: `{ layer: 'pins', id: 'JFK' }`. Each layer's page lists what its ids look like. The second argument is where the pointer was when the hover began, as `[lon, lat]`.
+- `layer` limits it to one layer's hits, or a list of them. Without it, every layer's hits get a tooltip. Return `null` for a hit to show nothing for it.
+- It follows the pointer, 16px off (`offset`), and flips to the other side of the pointer near the window's edges.
+- It fades in and out, and hides off the map, over nothing, and while the map is being dragged.
+- A map with a tooltip listens for the pointer even without `interactive`.
+
+## Styling It
+
+The default is a small dark box. Change it with `background`, `color` and `style`, or pass `unstyled` and style it with a `className`:
+
+```tsx
+<Tooltip layer="countries" unstyled className="rounded-md border bg-popover px-2 py-1 text-xs shadow-md">
+  {(hit) => hit.id}
+</Tooltip>
+```
+
+The demos on these docs do that, in the docs' own colors.
+
+## Your Own Component
+
+`useTooltip` is what `<Tooltip>` is made of. Give its `ref` to any element inside the map, and it's kept by the pointer and flipped at the window's edges. The hook sets the element's `position` and `transform`, so leave those to it. `visible` says whether to show it; `hit` stays the last thing shown, so it can fade out:
+
+```tsx twoslash
+'use client';
+import { useTooltip } from 'dither-maps/react';
+
+export function RouteCard() {
+  const { ref, visible, hit } = useTooltip({ layer: 'arcs' });
+  if (!hit) return null;
+  return (
+    <div ref={ref} style={{ opacity: visible ? 1 : 0, transition: 'opacity 150ms' }}>
+      Route {hit.id}
+    </div>
+  );
+}
+```
+
+Put `<RouteCard />` inside `<DitherMap>`. For something else again, such as a panel beside the map, `useHover()` gives what's hovered and whether a drag is under way, re-rendering only when those change. Hide your own tooltip while `dragging` is `true`, as `<Tooltip>` does: with `keepHoverWhileDragging`, the hover stays through a drag.
+
+### Placing It Yourself
+
+`placeTooltip` is the sum `useTooltip` does: given the pointer and the box's size, in the window's pixels, it returns the box's top-left corner. Below and right of the pointer, flipped where it would run off the window, and kept inside it. Use it with `useHover()` for positioning of your own. To keep a box inside a container instead of the window, pass the pointer relative to the container and the container's size as the viewport:
+
+```ts twoslash
+import { placeTooltip } from 'dither-maps/react';
+
+const { left, top } = placeTooltip({
+  x: 900, // the pointer, clientX and clientY
+  y: 120,
+  width: 160, // the box
+  height: 40,
+  viewportWidth: window.innerWidth,
+  viewportHeight: window.innerHeight,
+  offset: 16, // from the pointer (default 16)
+  margin: 8, // from the window's edges (default 8)
+});
+```
+
+## Things to Know
+
+- **Touch:** a finger has no hover, so there's no tooltip on touch. Use `onClick` on a layer for phones.
+- **A still pointer:** a tooltip changes when the pointer moves. For it to change when something moves under a still pointer (a plane flying by, the map easing to a new view), pass `interactive={{ rehover: true }}`.
+- **Fixed to the window:** it's `position: fixed`, so the map's edges don't clip it. An ancestor with a `transform` or `filter` breaks that: render it in a portal (`createPortal(<Tooltip>…</Tooltip>, document.body)`) instead. It keeps the map's context.
+- **Keeping the hover while dragging:** with `keepHoverWhileDragging`, the hover stays (a country stays lit), but the tooltip still hides until the drag ends.
+
+## API Reference
+
+### Tooltip
+
+<auto-type-table path="../types.ts" name="TooltipProps" />
+
+### useTooltip
+
+<auto-type-table path="../types.ts" name="UseTooltipOptions" />
+
+It returns `ref`, `visible`, `hit` and `at`.
+
+### placeTooltip
+
+<auto-type-table path="../types.ts" name="TooltipPlacement" />
+
+### useHover
+
+<auto-type-table path="../types.ts" name="HoverState" />

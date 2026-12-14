@@ -151,7 +151,8 @@ The docs' `RangeRings` component (`docs/components/stories/range-rings-demo.tsx`
 ## Patterns from the existing features
 
 Copy the one that's closest:
-- **Fade in and out on `set()`**: `BeaconsLayer` and `CountriesLayer`. Keep a "shown" map with an amount per item. Step it by `dt / fade` toward its target, and delete it at 0.
+- **Fade in and out on `set()`**: `BeaconsLayer` and `CountriesLayer`. Keep a "shown" map with an amount per item. Step it with `fadeToward(from, to, dt, fade, frozen)` (from `dither-maps`) and delete it at 0.
+- **Reacting to the pointer**: `FlightsLayer`'s `pointerEmphasis`. `map.pointer` is `{ x, y, amount }` (CSS pixels; `amount` eases 0 to 1 while the pointer is over the map). Ease a per-item value toward a target from the distance, in `update`.
 - **Draw-in after the camera lands**: `ArcsLayer` doesn't advance while `state.moving`.
 - **Moving sprites along paths**: `FlightsLayer`. It precomputes each path once per layout, then samples by distance with a binary search. Its pixel sprites are pre-rotated into 16 headings by `PixelSprites`, because rotating at draw time blurs them.
 - **Matching the dither look**: `CountriesLayer.patternFor` builds a Bayer tile `bayer × cell` device pixels in size and uses it as a `CanvasPattern` drawn at an identity transform. Its origin then lines up with the land's dither grid. Reuse that approach for any area fill that should look like the land.

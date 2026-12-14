@@ -98,13 +98,16 @@ export const cameraToFit = (
 	points: LonLat[],
 	width: number,
 	height: number,
-	opts: { padding?: Partial<Padding>; margin?: number; minZoom?: number; maxZoom?: number; singleZoom?: number } = {},
+	opts: { padding?: Partial<Padding>; margin?: number; fill?: number; minZoom?: number; maxZoom?: number; singleZoom?: number } = {},
 ): Camera | null => {
 	if (points.length === 0) return null;
 	const { top = 0, right = 0, bottom = 0, left = 0 } = opts.padding ?? {};
+	const freeW = width - left - right;
+	const freeH = height - top - bottom;
+	// a fraction of the padded box, or the box less a margin all round
 	const margin = opts.margin ?? 110;
-	const availW = Math.max(120, width - left - right - margin * 2);
-	const availH = Math.max(120, height - top - bottom - margin * 2);
+	const availW = Math.max(120, opts.fill ? freeW * opts.fill : freeW - margin * 2);
+	const availH = Math.max(120, opts.fill ? freeH * opts.fill : freeH - margin * 2);
 
 	const first = points[0][0];
 	let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;

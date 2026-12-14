@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { countryFocus } from 'dither-maps/features';
 import { Countries, DitherMap, useMap } from 'dither-maps/react';
-import { Frame, useInk } from './shared';
+import { Frame, Tip, useInk } from './shared';
 
 export interface CountriesDemoProps {
   /** countries lit from the start, by name */
@@ -39,7 +39,8 @@ function Lit({ highlight, density, fade, hover, zoomOnClick, borders, borderAlph
         onHover={setHovered}
         onClick={(name) => zoomOnClick && map?.fitBounds(countryFocus(name) ?? [], { margin: 40 })}
       />
-      <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">{hovered ?? 'hover a country'}</span>
+      <Tip layer="countries">{(hit) => hit.id}</Tip>
+      <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">hover a country</span>
     </>
   );
 }

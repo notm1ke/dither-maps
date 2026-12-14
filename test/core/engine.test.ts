@@ -287,3 +287,211 @@ describe("frame and hit reports", () => {
 		expect(hits[0].ms).toBeGreaterThanOrEqual(0);
 	});
 });
+
+describe("camera limits", () => {
+	test("wrap with a margin stops past the date line and doesn't wrap longitude", () => {
+		const map = makeMap({ wrap: { margin: 20 } });
+		map.jumpTo({ zoom: 12, centerLon: 300 });
+		// zoomed in this far, half the screen is under 20°, so the center itself is past the date line
+		expect(map.camera.centerLon).toBeGreaterThan(180);
+		// and the screen's right edge sits at the margin
+		map.render();
+		expect(map.currentLayout!.unproject(1200, 350)[0]).toBeCloseTo(200, 4);
+
+		map.jumpTo({ centerLon: -300 });
+		expect(map.camera.centerLon).toBeLessThan(-180);
+		map.render();
+		expect(map.currentLayout!.unproject(0, 350)[0]).toBeCloseTo(-200, 4);
+	});
+
+	test("the margin is measured from the padding's edge", () => {
+		const map = makeMap({ wrap: { margin: 20 }, padding: { left: 400 } });
+		map.jumpTo({ zoom: 4, centerLon: -300 });
+		map.render();
+		expect(map.currentLayout!.unproject(400, 350)[0]).toBeCloseTo(-200, 4);
+	});
+
+	test("homeSnap pulls a request once: a flight lands where it was headed, and a resize leaves it there", () => {
+		const map = makeMap({ homeSnap: true, home: { zoom: 1, centerLon: 10, centerLat: 30 } });
+		map.flyTo({ zoom: 1.1, centerLon: 80, centerLat: 20 }, { duration: 0.5 });
+		const destination = { ...map.destination };
+		expect(destination.centerLon).toBeGreaterThan(10);
+		expect(destination.centerLon).toBeLessThan(80);
+		run(map);
+		expect(map.camera).toEqual(destination);
+		map.resize(1201, 700, 1);
+		map.resize(1200, 700, 1);
+		expect(map.camera.centerLon).toBeCloseTo(destination.centerLon, 9);
+	});
+
+	test("with a wrap margin, a long trip goes the way the limits allow", () => {
+		const map = makeMap({ wrap: { margin: 20 } });
+		map.jumpTo({ zoom: 4, centerLon: 150, centerLat: 30 });
+		// the nearest copy of -100 is 260, past the limit: it has to go the long way, west
+		map.flyTo({ centerLon: -100 }, { duration: 0 });
+		expect(map.camera.centerLon).toBeCloseTo(-100);
+		// and the short way when it's allowed: 170 to -175 crosses the date line, to 185
+		map.jumpTo({ zoom: 12, centerLon: 170 });
+		map.flyTo({ centerLon: -175 }, { duration: 0 });
+		expect(map.camera.centerLon).toBeCloseTo(185);
+	});
+
+	test('minZoom "home" goes no further out than home', () => {
+		const map = makeMap({ minZoom: "home", home: { zoom: 1.5, centerLon: 0, centerLat: 30 } });
+		map.jumpTo({ zoom: 1 });
+		expect(map.camera.zoom).toBe(1.5);
+		expect(map.minZoom).toBe(1.5);
+	});
+
+	test("homeSnap: zooming all the way out lands on home", () => {
+		const home = { zoom: 1, centerLon: 10, centerLat: 30 };
+		const map = makeMap({ homeSnap: true, home });
+		map.jumpTo({ zoom: 3, centerLon: 80, centerLat: 10 });
+		expect(map.camera.centerLon).toBeCloseTo(80);
+		map.zoomAt(100, 100, 1 / 3);
+		expect(map.camera.zoom).toBe(1);
+		expect(map.camera).toEqual(home);
+		// a little above the minimum, it's partly pulled home
+		map.jumpTo({ zoom: 1.1, centerLon: 80, centerLat: 10 });
+		expect(map.camera.centerLon).toBeGreaterThan(10);
+		expect(map.camera.centerLon).toBeLessThan(80);
+	});
+});
+
+describe("smooth camera", () => {
+	test('flyTo with easing "smooth" approaches and lands exactly', () => {
+		const map = makeMap();
+		map.flyTo({ zoom: 4, centerLon: 20, centerLat: 40 }, { easing: "smooth", rate: 10 });
+		expect(map.isMoving).toBe(true);
+		map.render(1 / 60);
+		expect(map.camera.zoom).toBeGreaterThan(1);
+		expect(map.camera.zoom).toBeLessThan(4);
+		const frames = run(map);
+		expect(frames).toBeGreaterThan(10);
+		expect(map.camera).toEqual({ zoom: 4, centerLon: 20, centerLat: 40 });
+		expect(map.isMoving).toBe(false);
+	});
+
+	test("smoothed wheel zooms in a row add up, and a drag stops them", () => {
+		const map = makeMap();
+		map.zoomAt(600, 350, 2, { rate: 10 });
+		map.zoomAt(600, 350, 2, { rate: 10 });
+		expect(map.destination.zoom).toBeCloseTo(4);
+		expect(map.camera.zoom).toBe(1);
+		map.render(1 / 60);
+		map.panBy(10, 0);
+		expect(map.isMoving).toBe(false);
+	});
+
+	test("the long tail of a smooth flight doesn't rebuild every frame, and the last frame is exact", () => {
+		const map = makeMap();
+		const rebuilt: boolean[] = [];
+		map.onFrame((report) => rebuilt.push(report.rebuilt));
+		map.flyTo({ centerLon: 10.5 }, { easing: "smooth", rate: 4 });
+		run(map);
+		expect(rebuilt.filter((r) => !r).length).toBeGreaterThan(0);
+		expect(rebuilt.at(-1)).toBe(true);
+		map.render();
+		expect(map.currentLayout!.unproject(600, 350)[0]).toBeCloseTo(10.5, 6);
+	});
+
+	test("under reduced motion a smooth flight lands at once", () => {
+		const map = makeMap({ reducedMotion: true });
+		map.flyTo({ zoom: 3 }, { easing: "smooth" });
+		expect(map.camera.zoom).toBe(3);
+	});
+});
+
+describe("framing", () => {
+	const near = (map: ReturnType<typeof makeMap>, [lon, lat]: [number, number]) => {
+		map.render();
+		return map.project(lon, lat)!;
+	};
+
+	test("flyTo `at` puts the center at that point of the box", () => {
+		const map = makeMap();
+		map.flyTo({ zoom: 3, centerLon: 20, centerLat: 40 }, { at: { x: 900, y: 200 }, duration: 0 });
+		const [x, y] = near(map, [20, 40]);
+		expect(x).toBeCloseTo(900, 3);
+		expect(y).toBeCloseTo(200, 3);
+	});
+
+	test("fitBounds with fill fills that much of the padded box", () => {
+		const map = makeMap();
+		map.fitBounds(
+			[
+				[-10, 0],
+				[30, 20],
+			],
+			{ fill: 0.5, padding: { left: 400 }, duration: 0 },
+		);
+		const [west] = near(map, [-10, 0]);
+		const [east] = near(map, [30, 20]);
+		// the wider of the two spans fills half the box: here the longitudes
+		expect(east - west).toBeLessThanOrEqual(400 + 1e-6);
+		expect((west + east) / 2).toBeCloseTo(800, 3);
+	});
+
+	test("ifNeeded leaves the camera alone when the places are in view", () => {
+		const map = makeMap();
+		map.fitBounds([[10, 30]], { ifNeeded: true, duration: 0 });
+		expect(map.camera.zoom).toBe(1);
+		map.fitBounds(
+			[
+				[0, 20],
+				[20, 40],
+			],
+			{ ifNeeded: { minFill: 0.4 }, duration: 0 },
+		);
+		// in view, but small: framed
+		expect(map.camera.zoom).toBeGreaterThan(1);
+	});
+
+	test('singleZoom "keep" brings a lone place to the middle without zooming', () => {
+		const map = makeMap();
+		map.jumpTo({ zoom: 3, centerLon: 0, centerLat: 0 });
+		map.fitBounds([[100, 30]], { singleZoom: "keep", padding: { left: 200 }, duration: 0 });
+		expect(map.camera.zoom).toBe(3);
+		const [x, y] = near(map, [100, 30]);
+		expect(x).toBeCloseTo(700, 3);
+		expect(y).toBeCloseTo(350, 3);
+	});
+
+	test("fitBounds uses the map's padding unless given its own", () => {
+		const map = makeMap({ padding: { left: 600 } });
+		map.fitBounds([[0, 0]], { singleZoom: "keep", duration: 0 });
+		const [x] = near(map, [0, 0]);
+		expect(x).toBeCloseTo(900, 3);
+	});
+});
+
+describe("pointer", () => {
+	test("amount eases toward 1 while the pointer is over the map and back to 0 after", () => {
+		let clock = 1000;
+		const spy = vi.spyOn(performance, "now").mockImplementation(() => clock);
+		const map = makeMap();
+		expect(map.pointer.amount).toBe(0);
+		map.setPointer({ x: 10, y: 20 });
+		expect(map.pointer).toMatchObject({ x: 10, y: 20, amount: 0 });
+		clock += 100;
+		const partway = map.pointer.amount;
+		expect(partway).toBeGreaterThan(0.4);
+		expect(partway).toBeLessThan(0.7);
+		clock += 2000;
+		expect(map.pointer.amount).toBeCloseTo(1, 5);
+		map.setPointer(null);
+		clock += 100;
+		expect(map.pointer.amount).toBeCloseTo(1 - partway, 5);
+		spy.mockRestore();
+	});
+});
+
+describe("freezeOnCpu", () => {
+	test("on the CPU renderer the map holds still", () => {
+		expect(makeMap({ freezeOnCpu: true }).isFrozen).toBe(true);
+		const map = makeMap({ freezeOnCpu: true });
+		map.setFrozen(false);
+		expect(map.isFrozen).toBe(true);
+		expect(makeMap().isFrozen).toBe(false);
+	});
+});

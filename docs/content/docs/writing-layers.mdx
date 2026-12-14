@@ -22,6 +22,8 @@ Each frame gets a `FrameState`:
 - **Respect reduced motion.** When `frozen`, jump to the end state and return `false`.
 - **Pixels.** `draw` gets a context scaled to CSS pixels. To place things on whole device pixels, reset the transform and multiply by `layout.dpr`.
 - **The antimeridian.** `layout.project` doesn't wrap longitude. Draw anything near ±180° in each world copy with `forEachWorldCopy`, or it shows on one side only.
+- **The pointer.** `map.pointer` is `{ x, y, amount }`: where the pointer is, in CSS pixels, and how much it's there (easing to 1 while it's over the map, back to 0 after). Use it for anything that reacts to the pointer without a hit, as [Flights](/docs/layers/flights#planes-near-the-pointer) does. Read it in `update`, which runs every frame while you return `true`.
+- **Fades.** `fadeToward(from, to, dt, fade, frozen)` from `dither-maps` steps a value toward its target over `fade` seconds, or at rates with `{ in, out, curve: 'exp' }`, and lands exactly. Countries and Beacons use it.
 
 ## The Class
 

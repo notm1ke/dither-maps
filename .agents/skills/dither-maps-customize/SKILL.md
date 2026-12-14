@@ -29,8 +29,8 @@ Pass a preset name, or a partial object. On the first render a partial object is
 | `bayer` | 2, 4, 8 | dither matrix size | 2 gives checkers; 4 and 8 give more tones and a "printed" look |
 
 Presets:
-- `QUIET_STYLE` (`"quiet"`, skyfares): blue-gray, alpha 0.28, pixel 2, still.
-- `HERO_STYLE` (`"hero"`, m1ke.co): lavender, alpha 0.55, pixel 1, drifting, sea speckle.
+- `QUIET_STYLE` (`"quiet"`): blue-gray, alpha 0.28, pixel 2, still.
+- `HERO_STYLE` (`"hero"`): lavender, alpha 0.55, pixel 1, drifting, sea speckle.
 
 Copy one and edit it to make your own: `{ ...HERO_STYLE, landColor: "#7dd3fc" }`.
 
@@ -47,7 +47,7 @@ Copy one and edit it to make your own: `{ ...HERO_STYLE, landColor: "#7dd3fc" }`
 // calm, flat, still: a backdrop that never moves
 { noiseAmount: 0.15, noiseSpeed: 0, landAlpha: 0.25 }
 
-// m1ke.co's hero
+// vivid and drifting, for a hero
 "hero"   // with background: "#000000"
 ```
 
@@ -73,18 +73,29 @@ These are props on `<DitherMap>` (from `dither-maps/react`), and options of the 
   - Zoom 1 fits the whole world to cover the box. 2 is twice as close.
   - The noise is anchored to it.
   - For a different view on phones, pass a function: `(w, h) => w / h < 0.9 ? { zoom: 1.35, centerLon: -97, centerLat: 50 } : { zoom: 1, centerLon: 0, centerLat: 41 }`. That's `heroHome`, exported from `dither-maps/react`.
-- **`minZoom` / `maxZoom`** default to 1 and 40. Raise `minZoom` to keep people inside a region.
+- **`minZoom` / `maxZoom`** default to 1 and 40. Raise `minZoom` to keep people inside a region. `minZoom: "home"` goes no further out than the home view.
+- **`wrap`**: `true` (default) pans round the world forever. `{ margin: 20 }` stops 20° past the date line, and `camera.centerLon` is then left unwrapped (it can read 195).
+- **`homeSnap`**: `true` (or a number, default 0.25) pulls the center home near the minimum zoom, so zooming all the way out lands on the home view.
+- **`padding`**: `{ top, right, bottom, left }`, space other content covers. `fitBounds` and `wrap` keep clear of it. `<Scrim padding>` keeps it to the scrim's content.
 - **`background`**: `null` (default) is transparent, so the page shows through. Set a color for an opaque map (the scrim's color should match it).
 - **`renderer`**: `"auto"` (default), `"gpu"` or `"cpu"`. Use `"cpu"` only to test the fallback; it draws the same pixels.
-- **`detail`**: set it to `false` to never load the 1:50m coastline (about 0.5 MB). Useful when the map is never zoomed in.
+- **`detail`**: set it to `false` to never load the 1:50m coastline (about 0.5 MB). Useful when the map is never zoomed in. `"idle"` fetches it early, at idle.
+- **`freezeOnCpu`**: without WebGL 2, hold still as under reduced motion.
+- **`interactive`**: `true`, or options: `smoothing` (wheel zoom eases at that rate), `pinchSpeed`, `pointerTypes` (leave out `"touch"` so phones scroll past), `enabled` (a function or a media query), `ignore(x, y)`, `cursor` (a function of the hit), `keepHoverWhileDragging`, `trackPointer` (`window` when content covers the map), `rehover` (re-test what's under a still pointer as things move).
+- Other props go on the map's `<div>` (`aria-hidden`, `data-*`).
 - **`reducedMotion`**: `"auto"` follows the OS. `true` freezes everything: no drift, planes still, flights jump.
 - **`maxDpr`** defaults to 2. Use 1 for big, cheap backgrounds.
+
+**Tooltips.** Put `<Tooltip layer="pins">{(hit) => …}</Tooltip>` inside the map: it follows the pointer, flips at the window's edges, and hides while dragging. Restyle it with `unstyled` and a `className`, or swap it for your own element with `useTooltip()` (attach its `ref`, show it when `visible`). `useHover()` gives just what's hovered. No tooltip on touch; pass `interactive={{ rehover: true }}` for one that changes when something moves under a still pointer.
 
 **Moving the camera.** In React the simplest way is a `<FitBounds points={…} arcs={…} padding={…} />` child: it refits when what it's given changes. For anything else, get the engine with `useMap()` (inside the map) or the map's `ref`, then:
 
 ```ts
 map.flyTo({ zoom: 4, centerLon: -0.1, centerLat: 51.5 });   // eases, pulling back on long trips
+map.flyTo(camera, { easing: "smooth", rate: 4 });            // an exponential approach instead; `at: { x, y }` places the center
 map.fitBounds(points, { padding: { left: 380 }, margin: 60, maxZoom: 8 });
+map.fitBounds(points, { fill: 0.8, ifNeeded: { minFill: 0.4 } });  // fill 80% of the padded box, unless already well in view
+map.fitBounds([place], { singleZoom: "keep", ifNeeded: true });     // bring a lone place into view, keeping the zoom
 map.jumpTo(camera);  // no animation
 map.goHome();
 map.onCamera((c) => …);  // follow the camera, e.g. into the URL
@@ -113,10 +124,13 @@ In React, these are props on the layer's component (`<Arcs width={2} drawIn={0} 
   - `airportMarkers: { color, size } | false`
   - `sprite`: rows of `#` and `.`, nose up, about 9×9. A ship, a train, a bird…
   - `pace`, `onDepart`, `onArrive`
+  - `highlight` (route ids `FROM-TO`; the rest `dim`, these `glow`), `highlightRate`, `routeLook`; `routesOf(airport)` and `setHighlight(ids, { glow })` on the class
+  - `pointerEmphasis: { reach, slow, nudge, ring, routeGlow }` (planes near the pointer slow, ring and step aside), `planeLook`
+  - `planeHitRadius` (0, off, by default) and `planeHits: "route" | "plane"`
 
-- **`<Countries>` / `CountriesLayer`**: `highlight` (names, or a strength per name), `color` (defaults to the land's), `density` (0.85), `alpha`, `fade`, `pickable`, `detail`.
+- **`<Countries>` / `CountriesLayer`**: `highlight` (names, or a strength per name), `color` (defaults to the land's), `density` (0.85), `alpha`, `fade` (seconds, `{ in, out }`, or rates with `curve: "exp"`), `pickable`, `detail` (`"idle"` prefetches).
 - **`<Beacons>` / `BeaconsLayer`**: `color`, `ringColor`, `size`, `reach`, `period`, `fade`, `font`, `labelShadow`.
-- **`<Scrim>` / `ScrimLayer`**: `color` (defaults to the map's `background`), `strength`, `blur`, `pad`. `target` is a selector for what it darkens behind (`track(selector)` on the class).
+- **`<Scrim>` / `ScrimLayer`**: `color` (defaults to the map's `background`), `strength`, `blur`, `pad`, `padding` (keep the map's padding to the area right of the content). `target` is a selector for what it darkens behind (`track(selector)` on the class).
 
 A custom sprite:
 
@@ -142,6 +156,7 @@ These are in order of impact:
 3. `maxDpr: 1`.
 4. Fewer planes.
 5. `detail: false`.
+6. `freezeOnCpu: true`, for weak machines without WebGL 2.
 
 Maps off-screen pause on their own, and all maps share one WebGL context, so a page of many small maps is fine.
 

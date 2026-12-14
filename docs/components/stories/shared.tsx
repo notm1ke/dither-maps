@@ -1,7 +1,9 @@
 'use client';
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { Tooltip, type TooltipProps } from 'dither-maps/react';
+import { AIRPORTS, CITIES, distanceKm, type Iata } from './data';
 
-export { AIRPORTS, ROUTES, ll, type Iata } from './data';
+export { AIRPORTS, CITIES, ROUTES, distanceKm, ll, routesOf, type Iata } from './data';
 
 // the docs switch themes with a class on <html>; follow it so the maps' colors match the page
 const subscribe = (onChange: () => void) => {
@@ -35,3 +37,31 @@ export const Frame = ({ children, height = 320 }: { children: ReactNode; height?
     {children}
   </div>
 );
+
+/** `<Tooltip>` in the docs' own look: `unstyled`, and a class instead */
+export const Tip = (props: Omit<TooltipProps, 'unstyled' | 'className'>) => (
+  <Tooltip unstyled className="rounded-md border bg-fd-popover px-2 py-1 font-mono text-xs text-fd-popover-foreground shadow-md" {...props} />
+);
+
+const isIata = (code: string): code is Iata => code in AIRPORTS;
+
+/** an airport: its code and city */
+export const AirportTip = ({ code }: { code: string }) => (
+  <>
+    <span className="font-semibold">{code}</span> <span className="text-fd-muted-foreground">{isIata(code) ? CITIES[code] : ''}</span>
+  </>
+);
+
+/** a route (`FROM-TO`): its ends and how far apart they are */
+export const RouteTip = ({ id }: { id: string }) => {
+  const [from, to] = id.split('-');
+  if (!isIata(from) || !isIata(to)) return <>{id}</>;
+  return (
+    <>
+      <span className="font-semibold">
+        {from} → {to}
+      </span>{' '}
+      <span className="text-fd-muted-foreground">{distanceKm(AIRPORTS[from], AIRPORTS[to]).toLocaleString('en-US')} km</span>
+    </>
+  );
+};

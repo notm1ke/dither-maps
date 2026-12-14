@@ -34,6 +34,56 @@ export function Hero() {
 - `heroHome` shows the world, or North America on a portrait screen.
 - Under reduced motion, planes are put mid-flight once and stay there.
 
+## Singling Routes Out
+
+`highlight` takes route ids, `FROM-TO` as hits report them (either way round). The other routes, and the planes on them, dim to `dim` of their strength, and the highlighted ones gain `glow`. Both ease, at `highlightRate` per second.
+
+```tsx twoslash
+'use client';
+import { useState } from 'react';
+import type { Airports, Route } from 'dither-maps/features';
+import { DitherMap, Flights } from 'dither-maps/react';
+
+const airports: Airports = { SFO: [-122.38, 37.62], JFK: [-73.78, 40.64], LHR: [-0.45, 51.47] };
+const routes: Route[] = [
+  { from: 'SFO', to: 'JFK' },
+  { from: 'JFK', to: 'LHR' },
+];
+
+// an airport's routes, as ids
+const routesOf = (airport: string) => routes.filter((r) => r.from === airport || r.to === airport).map((r) => `${r.from}-${r.to}`);
+
+export function HoverRoutes() {
+  const [hovered, setHovered] = useState<string | null>(null);
+  // hits are `route:FROM-TO` or `airport:KEY`; an airport lights all of its routes
+  const highlight = !hovered ? null : hovered.startsWith('airport:') ? routesOf(hovered.slice(8)) : [hovered.slice(6)];
+  return (
+    <DitherMap style={{ height: 400 }}>
+      <Flights airports={airports} routes={routes} highlight={highlight} onHover={setHovered} />
+    </DitherMap>
+  );
+}
+```
+
+- `layer.routesOf(airport)` on the class gives the same list. `layer.setHighlight(ids, { glow })` does the highlighting from code, with a glow for that call only: brighter for a route that was clicked than one hovered, say.
+- `routeLook(route, index, look)` has the last word on each route every frame: change `look.fade` and `look.add` in place.
+
+## Planes Near the Pointer
+
+`pointerEmphasis` makes the planes near the pointer slow down, gain a square ring and a longer, brighter trail, and step aside from it. Their route glows too.
+
+```tsx
+<Flights airports={airports} routes={routes} pointerEmphasis={{ reach: 90, slow: 0.75, nudge: 5 }} />
+```
+
+It follows `map.pointer`, which the map's interaction keeps, so the map needs `interactive`, a hover handler, or a layer that listens. `planeLook(plane, index, at)` has the last word on each plane: return an `emphasis` from 0 to 1 and an offset in CSS pixels.
+
+## Clicking a Plane
+
+Planes aren't hit by default: hits go to airports, then routes. `planeHitRadius={16}` checks for a plane between the two, and a plane stands for its route, so clicking one is clicking its arc. `planeHits="plane"` reports `plane:INDEX` instead. A plane that slows under the pointer is easy to catch.
+
+A [`<Tooltip>`](/docs/layers/tooltip) shows the same hits: an airport, or a route for its arc and its planes. With `interactive={{ rehover: true }}` it appears as a plane passes under a still pointer, as in the demo above.
+
 ## Sprites
 
 A sprite is rows of `#` (lit) and `.` (empty), drawn nose up, any width and height:
@@ -50,4 +100,4 @@ A sprite is rows of `#` (lit) and `.` (empty), drawn nose up, any width and heig
 
 <auto-type-table path="../types.ts" name="FlightsProps" />
 
-`pace`, `onDepart` and `onArrive` are called with the plane: slow the one under the cursor, or pulse a pin when one lands.
+`pace`, `onDepart` and `onArrive` are called with the plane: change a plane's speed, or pulse a pin when one lands.

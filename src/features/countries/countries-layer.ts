@@ -5,8 +5,10 @@ import { layoutProjection } from "../../projection";
 import { bayerMatrix } from "../../dither/bayer";
 import { ditherLines, type CellLineStyle } from "../../dither/cells";
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
+import { fadeToward, type Fade } from "../../fade";
 import type { Layout } from "../../geo";
 import { DETAIL_SCALE } from "../../land";
+import { applyOptions } from "../../options";
 
 export type BorderOptions = {
 	/**
@@ -32,12 +34,12 @@ export type CountriesOptions = {
 	density?: number;
 	/** opacity of a lit pixel at full highlight; the land's alpha × 1.2 by default */
 	alpha?: number;
-	/** seconds a highlight takes to fade in or out */
-	fade?: number;
+	/** seconds a highlight takes to fade in or out (default 0.25), each way, or rates with `curve: "exp"` */
+	fade?: Fade;
 	/** `hitTest` reports the country under a point (default true) */
 	pickable?: boolean;
-	/** load the finer outlines once zoomed in (default true) */
-	detail?: boolean;
+	/** load the finer outlines once zoomed in (default true), or `"idle"`: fetch them early, when the browser is idle */
+	detail?: boolean | "idle";
 	/** outline every country, coasts included (or with `coastlines: false` only the lines between them), over any highlights. Default off. */
 	borders?: boolean | BorderOptions;
 };
@@ -45,6 +47,9 @@ export type CountriesOptions = {
 type Pattern = { key: string; value: CanvasPattern };
 /** borders drawn in the dither grid, kept until the view or the look changes */
 type BorderRaster = { layout: Layout; key: string; canvas: HTMLCanvasElement };
+
+/** what an option goes back to when it's not given */
+const DEFAULTS = { density: 0.85, fade: 0.25, pickable: true, detail: true };
 
 /**
  * Lights countries with a denser dither, in the land's own pixel grid so it reads as the land lighting up. Highlights
@@ -58,23 +63,41 @@ export class CountriesLayer implements MapLayer {
 	private pattern: Pattern | null = null;
 	private projection: { layout: Layout; value: ReturnType<typeof layoutProjection> } | null = null;
 	private borderRaster: BorderRaster | null = null;
+	/** the last hit test, kept while neither the view nor the point changes: point-in-polygon on fine outlines is slow */
+	private lastHit: { layout: Layout; x: number; y: number; name: string | null } | null = null;
+	private cancelPrefetch: (() => void) | null = null;
 	private opts: CountriesOptions;
 
 	constructor(opts: CountriesOptions = {}) {
 		this.id = opts.id ?? "countries";
-		this.opts = { density: 0.85, fade: 0.25, pickable: true, detail: true, ...opts };
+		this.opts = applyOptions({ ...DEFAULTS }, opts, DEFAULTS);
 	}
 
 	attach(map: DitherMap) {
 		this.map = map;
+		if (this.opts.detail === "idle") this.prefetch();
 	}
 
 	detach() {
 		this.map = null;
+		this.cancelPrefetch?.();
+	}
+
+	/** Fetches the finer outlines once the browser is idle (or after 4 s), so the first zoom in is already sharp. */
+	private prefetch() {
+		if (typeof window === "undefined" || hasCountryDetail()) return;
+		const load = () => void loadCountryDetail();
+		if (typeof requestIdleCallback === "function") {
+			const id = requestIdleCallback(load, { timeout: 4000 });
+			this.cancelPrefetch = () => cancelIdleCallback(id);
+		} else {
+			const id = setTimeout(load, 1500);
+			this.cancelPrefetch = () => clearTimeout(id);
+		}
 	}
 
 	setOptions(opts: Partial<CountriesOptions>) {
-		Object.assign(this.opts, opts);
+		applyOptions(this.opts, opts, DEFAULTS);
 		this.pattern = null;
 		this.borderRaster = null;
 		this.map?.invalidate(this.id);
@@ -93,12 +116,11 @@ export class CountriesLayer implements MapLayer {
 	}
 
 	update(state: FrameState) {
-		const step = state.frozen || !this.opts.fade ? 1 : state.dt / this.opts.fade;
 		let more = false;
 		for (const name of new Set([...this.shown.keys(), ...this.target.keys()])) {
 			const to = this.target.get(name) ?? 0;
 			const from = this.shown.get(name) ?? 0;
-			const next = from < to ? Math.min(to, from + step) : Math.max(to, from - step);
+			const next = fadeToward(from, to, state.dt, this.opts.fade, state.frozen);
 			if (next <= 0) this.shown.delete(name);
 			else this.shown.set(name, next);
 			if (next !== to) more = true;
@@ -194,9 +216,14 @@ export class CountriesLayer implements MapLayer {
 		return value;
 	}
 
-	hitTest(x: number, y: number, { layout }: FrameState): string | null {
+	hitTest(x: number, y: number, { layout, moving }: FrameState): string | null {
 		if (!this.opts.pickable) return null;
+		const last = this.lastHit;
+		// the same point on the same view; or, while the camera flies, a pointer that hasn't moved (nothing's being pointed at)
+		if (last && last.x === x && last.y === y && (last.layout === layout || moving)) return last.name;
 		const [lon, lat] = layout.unproject(x, y);
-		return countryAt(lon, lat, hasCountryDetail() && layout.scale > DETAIL_SCALE)?.name ?? null;
+		const name = countryAt(lon, lat, hasCountryDetail() && layout.scale > DETAIL_SCALE)?.name ?? null;
+		this.lastHit = { layout, x, y, name };
+		return name;
 	}
 }

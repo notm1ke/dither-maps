@@ -2,6 +2,7 @@ import { cellGrid, ditherAmounts } from "../../dither/cells";
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import type { Layout } from "../../geo";
 import { subsolarPoint } from "./sun";
+import { applyOptions } from "../../options";
 
 export type DaylightOptions = {
 	id?: string;
@@ -34,7 +35,7 @@ export class DaylightLayer implements MapLayer {
 
 	constructor(opts: DaylightOptions = {}) {
 		this.id = opts.id ?? "daylight";
-		this.opts = { ...opts };
+		this.opts = applyOptions({}, opts);
 	}
 
 	attach(map: DitherMap) {
@@ -48,9 +49,8 @@ export class DaylightLayer implements MapLayer {
 	}
 
 	setOptions(opts: Partial<DaylightOptions>) {
-		// `time: undefined` passed on purpose goes back to following the clock
-		if ("time" in opts && opts.time === undefined) delete this.opts.time;
-		Object.assign(this.opts, opts);
+		// `time: undefined` goes back to following the clock
+		applyOptions(this.opts, opts);
 		this.raster = null;
 		this.follow();
 		this.map?.invalidate(this.id);

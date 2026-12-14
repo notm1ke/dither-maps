@@ -1,5 +1,7 @@
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
+import { fadeToward, type Fade } from "../../fade";
 import { forEachWorldCopy } from "../../geo";
+import { applyOptions } from "../../options";
 
 export type Beacon = {
 	id: string;
@@ -22,8 +24,8 @@ export type BeaconsOptions = {
 	reach?: number;
 	/** seconds per ring */
 	period?: number;
-	/** seconds a beacon takes to fade in or out */
-	fade?: number;
+	/** seconds a beacon takes to fade in or out (default 0.4), each way, or rates with `curve: "exp"` */
+	fade?: Fade;
 	/** the label's font; the canvas's inherited font family at 13px by default */
 	font?: string;
 	/** behind the label so it reads over anything */
@@ -31,6 +33,9 @@ export type BeaconsOptions = {
 };
 
 type Shown = { beacon: Beacon; amount: number; leaving: boolean };
+
+/** what an option goes back to when it's not given */
+const DEFAULTS = { color: "#f3eeff", size: 6, reach: 30, period: 2.2, fade: 0.4, labelShadow: "rgba(0, 0, 0, 0.9)" };
 
 /**
  * "You are here" markers: a square with a ring pulsing out of it and a label that flips to the left near the right edge.
@@ -44,7 +49,7 @@ export class BeaconsLayer implements MapLayer {
 
 	constructor(beacons: Beacon[] = [], opts: BeaconsOptions = {}) {
 		this.id = opts.id ?? "beacons";
-		this.opts = { color: "#f3eeff", size: 6, reach: 30, period: 2.2, fade: 0.4, labelShadow: "rgba(0, 0, 0, 0.9)", ...opts };
+		this.opts = applyOptions({ ...DEFAULTS }, opts, DEFAULTS);
 		for (const beacon of beacons) this.shown.set(beacon.id, { beacon, amount: 1, leaving: false });
 	}
 
@@ -57,7 +62,7 @@ export class BeaconsLayer implements MapLayer {
 	}
 
 	setOptions(opts: Partial<BeaconsOptions>) {
-		Object.assign(this.opts, opts);
+		applyOptions(this.opts, opts, DEFAULTS);
 		this.map?.invalidate(this.id);
 	}
 
@@ -73,10 +78,9 @@ export class BeaconsLayer implements MapLayer {
 	}
 
 	update(state: FrameState) {
-		const step = state.frozen || !this.opts.fade ? 1 : state.dt / this.opts.fade;
 		let fading = false;
 		for (const [id, shown] of this.shown) {
-			shown.amount = shown.leaving ? Math.max(0, shown.amount - step) : Math.min(1, shown.amount + step);
+			shown.amount = fadeToward(shown.amount, shown.leaving ? 0 : 1, state.dt, this.opts.fade, state.frozen);
 			if (shown.leaving && shown.amount === 0) this.shown.delete(id);
 			else if (shown.amount < 1 || shown.leaving) fading = true;
 		}

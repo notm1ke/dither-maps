@@ -6,7 +6,7 @@ import { OpenPanelComponent } from '@openpanel/nextjs';
 import { GeistSans } from 'geist/font/sans';
 import './global.css';
 
-// the docs will live on a subdomain of m1ke.co; until then, Vercel's own URL or localhost
+// the site's own URL when set; otherwise Vercel's production URL, or localhost
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');

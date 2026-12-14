@@ -1,5 +1,6 @@
 import type { DitherMap, FrameState, MapLayer } from "../engine";
 import { forEachWorldCopy } from "../geo";
+import { applyOptions } from "../options";
 
 export type Pin = {
 	id: string;
@@ -34,6 +35,16 @@ export type PinsOptions = {
 
 type Placed = { pin: Pin; x: number; y: number; size: number; alpha: number };
 
+/** what an option goes back to when it's not given */
+const DEFAULTS = {
+	ink: "#ffffff",
+	halo: "#000000",
+	font: "500 11px ui-monospace, SFMono-Regular, Menlo, monospace",
+	pulseSeconds: 1.6,
+	hitTolerance: 6,
+	labels: true,
+};
+
 /** Square pins with labels that skip any that would collide, and a one-off pulse (`pulse(id)`). For a "you are here" marker see the beacons feature. */
 export class PinsLayer implements MapLayer {
 	readonly id: string;
@@ -45,15 +56,7 @@ export class PinsLayer implements MapLayer {
 
 	constructor(pins: Pin[] = [], opts: PinsOptions = {}) {
 		this.id = opts.id ?? "pins";
-		this.opts = {
-			ink: "#ffffff",
-			halo: "#000000",
-			font: "500 11px ui-monospace, SFMono-Regular, Menlo, monospace",
-			pulseSeconds: 1.6,
-			hitTolerance: 6,
-			labels: true,
-			...opts,
-		};
+		this.opts = applyOptions({ ...DEFAULTS }, opts, DEFAULTS);
 		this.pins = pins;
 	}
 
@@ -75,7 +78,7 @@ export class PinsLayer implements MapLayer {
 	}
 
 	setOptions(opts: Partial<PinsOptions>) {
-		Object.assign(this.opts, opts);
+		applyOptions(this.opts, opts, DEFAULTS);
 		this.map?.invalidate(this.id);
 	}
 

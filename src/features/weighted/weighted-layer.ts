@@ -2,6 +2,7 @@ import { cellGrid, ditherAmounts } from "../../dither/cells";
 import type { DitherMap, FrameState, MapLayer } from "../../engine";
 import { wrap180, type Layout } from "../../geo";
 import { DETAIL_SCALE, drawLandCoverage } from "../../land";
+import { applyOptions } from "../../options";
 
 export type WeightedPoint = {
 	/** names the point in hits; points without one aren't hit-tested */
@@ -64,7 +65,7 @@ export class WeightedLayer implements MapLayer {
 
 	constructor(points: WeightedPoint[] = [], opts: WeightedOptions = {}) {
 		this.id = opts.id ?? "weighted";
-		this.opts = { ...opts };
+		this.opts = applyOptions({}, opts);
 		this.set(points);
 	}
 
@@ -83,7 +84,7 @@ export class WeightedLayer implements MapLayer {
 	}
 
 	setOptions(opts: Partial<WeightedOptions>) {
-		Object.assign(this.opts, opts);
+		applyOptions(this.opts, opts);
 		this.rescale();
 	}
 

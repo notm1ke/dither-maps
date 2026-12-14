@@ -5,6 +5,7 @@ icon: Code
 ---
 
 import { story } from '@/components/stories/controls.story';
+import { story as explore } from '@/components/stories/explore.story';
 
 <story.WithControl />
 
@@ -41,7 +42,7 @@ export function MapWithToolbar() {
 ```
 
 - `map.current` is `null` on the first render: the engine is made in an effect, after the canvas is on the page. Read it in event handlers, not while rendering.
-- The engine is made again when `renderer`, `minZoom`, `maxZoom`, `reducedMotion`, `detail` or `maxDpr` change. The ref always points at the current one, so don't copy it into state.
+- The engine is made again when `renderer`, `minZoom`, `maxZoom`, `wrap`, `homeSnap`, `reducedMotion`, `freezeOnCpu`, `detail` or `maxDpr` change. The ref always points at the current one, so don't copy it into state.
 
 ## With useMap()
 
@@ -86,14 +87,89 @@ A camera is `{ zoom, centerLon, centerLat }`. Zoom 1 fits the world to the box; 
 
 | Method | What it does |
 | --- | --- |
-| `flyTo(camera, { duration? })` | Eases there, pulling back on long trips. Pass part of a camera to keep the rest. `duration` is in seconds; by default it depends on the distance |
+| `flyTo(camera, opts?)` | Eases there, pulling back on long trips. Pass part of a camera to keep the rest. `duration` is in seconds; by default it depends on the distance. `at: { x, y }` puts the center at that point of the box instead of its middle |
 | `jumpTo(camera)` | Moves at once |
-| `fitBounds(points, { padding?, margin?, maxZoom?, duration? })` | Flies to fit these `[lon, lat]` points. `padding` is space your UI covers, `margin` the room around them |
-| `goHome({ duration? })` | Flies back to the `home` view |
+| `fitBounds(points, opts?)` | Flies to fit these `[lon, lat]` points. See [Framing](#framing) |
+| `goHome(opts?)` | Flies back to the `home` view. Takes `flyTo`'s options |
 | `panBy(dx, dy)` | Moves the map by CSS pixels, as a drag does |
-| `zoomAt(x, y, factor)` | Zooms about a point in CSS pixels, keeping the place under it still, as the wheel does |
+| `zoomAt(x, y, factor, { rate? })` | Zooms about a point in CSS pixels, keeping the place under it still, as the wheel does. With `rate`, it eases there |
 
 Under reduced motion, flights jump. A drag or a new flight cancels the one in progress.
+
+### Two Kinds of Flight
+
+By default a flight is a tween: it takes a set time, and pulls back on the way when the trip is long. `easing: 'smooth'` makes it an exponential approach instead, at `rate` per second (default 4): it starts quickly and slows as it arrives, with no pull-back. It suits short moves, and moves that change before they finish, since a new target just bends the path.
+
+```ts
+map.flyTo({ zoom: 6, centerLon: 2.35, centerLat: 48.85 }, { easing: 'smooth', rate: 4 });
+```
+
+`map.destination` is where a flight is headed, and `map.isMoving` whether one is under way.
+
+### Framing
+
+`fitBounds` frames places inside the map's `padding`, the space your UI covers:
+
+| Option | What it does |
+| --- | --- |
+| `margin` | CSS pixels kept clear around the places (default 110) |
+| `fill` | The fraction of the padded box the places fill, in place of `margin` |
+| `maxZoom` | The closest it zooms in |
+| `singleZoom` | The zoom for a single place (default 4), or `'keep'`: only bring it to the middle of the padded box |
+| `ifNeeded` | Leave the camera alone if the places are already in the padded box. `{ minFill: 0.4 }` also asks that they take up that much of it |
+| `padding` | This call's own padding, in place of the map's |
+| `duration`, `easing`, `rate` | As `flyTo` |
+
+```ts
+// frame a route, unless it's already well in view
+map.fitBounds([from, to], { fill: 0.8, maxZoom: 5, ifNeeded: { minFill: 0.4 }, easing: 'smooth' });
+// a lone place, off screen: bring it into view at the current zoom
+map.fitBounds([place], { singleZoom: 'keep', ifNeeded: true });
+```
+
+## Limits
+
+Props on `<DitherMap>` (and options on the engine) that keep the camera in bounds:
+
+| Prop | What it does |
+| --- | --- |
+| `minZoom`, `maxZoom` | 1 and 40 by default. `minZoom="home"` goes no further out than the home view |
+| `wrap` | `true` (default) pans round the world forever. `{ margin: 20 }` stops 20° past the date line, measured at the edges of the padded box |
+| `homeSnap` | Near the minimum zoom, pulls the center toward home, so zooming all the way out lands exactly on the starting view. `true`, or how far above the minimum it starts as a fraction of it (`true` is 0.25) |
+| `padding` | `{ top, right, bottom, left }`: space covered by other content, CSS pixels. Framing and `wrap` keep clear of it. `map.setPadding()` changes it, and a [`<Scrim padding>`](/docs/layers/scrim#padding) keeps it to the content it darkens |
+
+With `wrap={{ margin }}`, longitude isn't wrapped, so `camera.centerLon` can read past 180 or -180, up to the margin. Every other camera keeps it between -180 and 180.
+
+## Interaction
+
+<explore.WithControl />
+
+`interactive` is `true` for drag and wheel, or an object for more control. This demo uses a full set of them:
+
+```tsx
+<DitherMap
+  minZoom="home"
+  homeSnap
+  wrap={{ margin: 20 }}
+  interactive={{
+    smoothing: 10, // wheel zoom eases instead of jumping
+    pinchSpeed: 6.7, // a trackpad pinch zooms more per pixel than scrolling
+    pointerTypes: ['mouse', 'pen'], // a phone scrolls the page past the map
+    rehover: true, // a plane flying under a still pointer is hovered
+    cursor: (hit) => hit.layer === 'flights', // the pointer cursor only over what a click does something with
+  }}
+>
+```
+
+- `enabled` turns it all on only while a function, or a media query like `'(hover: hover) and (pointer: fine)'`, holds. When it stops holding, the hover clears and the map flies home.
+- `ignore(x, y)` treats points as not over the map, for hover and click: where content sits over it, say.
+- `trackPointer: window` follows the pointer over the whole page, for when content covers the map and takes its events.
+- `map.pointer` is where the pointer is, with an `amount` that eases to 1 while it's over the map and back to 0 after. Layers read it: [Flights](/docs/layers/flights#planes-near-the-pointer) slows the planes near it.
+- Function options are called as last rendered, so an inline arrow is fine.
+- Escape is left to you: listen for it and call `goHome()`, as the demo does.
+
+<auto-type-table path="./types.ts" name="InteractionOptions" />
+
 
 ## Reading the Map
 
@@ -155,6 +231,10 @@ Everything on `DitherMapInstance`, the engine a ref or `useMap()` gives you. Poi
 ### Reading
 
 <auto-type-table path="./types.ts" name="ReadingMembers" />
+
+### Pointer
+
+<auto-type-table path="./types.ts" name="PointerMembers" />
 
 ### Look
 

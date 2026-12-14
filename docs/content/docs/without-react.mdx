@@ -33,6 +33,6 @@ detach();
 map.destroy();
 ```
 
-- Every layer class has `set(...)` for its data and `setOptions(...)` for its look. Its constructor takes both.
+- Every layer class has `set(...)` for its data and `setOptions(...)` for its look. Its constructor takes both. An option given as `undefined` goes back to its default: `layer.setOptions({ color: undefined })`.
 - `map.setLayers([...])` replaces the layers in order; `addLayer` and `removeLayer` change one.
 - `attachInteraction` returns a function that removes its listeners.

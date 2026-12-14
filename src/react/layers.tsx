@@ -1,5 +1,6 @@
 import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { greatCircle, type LonLat, type Padding } from "../geo";
+import type { FitOptions } from "../engine";
+import { greatCircle, type LonLat } from "../geo";
 import { ArcsLayer, type Arc, type ArcsOptions } from "../layers/arcs";
 import { PinsLayer, type Pin, type PinsOptions } from "../layers/pins";
 import { BeaconsLayer, type Beacon, type BeaconsOptions } from "../features/beacons";
@@ -36,13 +37,19 @@ type AnyFunction = (...args: unknown[]) => unknown;
  */
 const useOptions = <O extends object>(layer: { setOptions(opts: Partial<O>): void }, opts: O) => {
 	const latest = useLatest(opts as Record<string, unknown>);
+	// the options given last time, so one taken away can be sent as `undefined`: the layer puts its default back
+	const given = useRef(new Set<string>());
 	useContent(opts as Record<string, unknown>, (current) => {
 		const next: Record<string, unknown> = {};
+		const now = new Set<string>();
 		for (const [name, value] of Object.entries(current)) {
-			// the id is fixed when the layer is made; an absent option keeps the layer's default
+			// the id is fixed when the layer is made
 			if (name === "id" || value === undefined) continue;
+			now.add(name);
 			next[name] = typeof value === "function" ? (...args: unknown[]) => (latest.current[name] as AnyFunction | undefined)?.(...args) : value;
 		}
+		for (const name of given.current) if (!now.has(name)) next[name] = undefined;
+		given.current = now;
 		layer.setOptions(next as Partial<O>);
 	});
 };
@@ -202,34 +209,28 @@ export const Scrim = forwardRef<ScrimLayer, ScrimProps>(function Scrim({ target 
 	return <Layer layer={layer} />;
 });
 
-export type FitBoundsProps = {
+export type FitBoundsProps = Pick<FitOptions, "padding" | "margin" | "fill" | "maxZoom" | "singleZoom" | "ifNeeded" | "easing" | "rate"> & {
 	/** places to keep in view */
 	points?: LonLat[];
 	/** arcs to keep in view, bulge and all */
 	arcs?: Pick<Arc, "from" | "to">[];
-	/** space over the map that framing should avoid (a floating sidebar), CSS pixels */
-	padding?: Partial<Padding>;
-	/** room around what's framed, CSS pixels */
-	margin?: number;
-	/** closest it will zoom in */
-	maxZoom?: number;
 };
 
 /**
  * Flies the camera to fit some places or arcs whenever they change, and again if a resize leaves them out of view. With
  * nothing to fit it goes back home. Draws nothing.
  */
-export const FitBounds = ({ points, arcs, padding, margin, maxZoom }: FitBoundsProps) => {
+export const FitBounds = ({ points, arcs, ...opts }: FitBoundsProps) => {
 	const map = useMap();
-	const latest = useLatest({ points, arcs, padding, margin, maxZoom });
-	const key = contentKey([points, arcs?.map((arc) => [arc.from, arc.to]), padding, margin, maxZoom]);
+	const latest = useLatest({ points, arcs, opts });
+	const key = contentKey([points, arcs?.map((arc) => [arc.from, arc.to]), opts]);
 	// whether the camera is on what was framed, across changes: emptied, it goes home only if it had left
 	const framed = useRef(false);
 
 	useEffect(() => {
 		if (!map) return;
 		const frame = () => {
-			const { points = [], arcs = [], padding, margin, maxZoom } = latest.current;
+			const { points = [], arcs = [], opts } = latest.current;
 			const all = [...points, ...arcs.flatMap((arc) => greatCircle(arc.from, arc.to))];
 			if (!all.length) {
 				if (framed.current) map.goHome();
@@ -237,7 +238,7 @@ export const FitBounds = ({ points, arcs, padding, margin, maxZoom }: FitBoundsP
 				return;
 			}
 			framed.current = true;
-			map.fitBounds(all, { padding, margin, maxZoom });
+			map.fitBounds(all, opts);
 		};
 		frame();
 		// a resize can leave it all out of view: frame it again

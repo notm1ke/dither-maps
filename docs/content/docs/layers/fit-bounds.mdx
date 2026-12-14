@@ -28,8 +28,9 @@ export function Trip({ arcs }: { arcs: Arc[] }) {
 ```
 
 - `arcs` frames the whole curve, which bulges toward the pole. Endpoints alone would cut off its top.
-- `padding` is space your UI covers, like a floating sidebar: the framing centers on what's left.
+- `padding` is space your UI covers, like a floating sidebar: the framing centers on what's left. Without it, the map's own `padding` is used.
 - It frames again after a resize, and flies home when there's nothing left to fit.
+- `fill`, `singleZoom`, `ifNeeded`, `easing` and `rate` work as in [`fitBounds`](/docs/controlling-the-map#framing): `ifNeeded` leaves the camera alone when everything is already in view.
 
 ## Props
 

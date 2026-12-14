@@ -80,6 +80,39 @@ export type HitReport = { x: number; y: number; hit: Hit | null; ms: number };
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
+const smoothstep = (t: number) => {
+	const x = Math.min(1, Math.max(0, t));
+	return x * x * (3 - 2 * x);
+};
+
+/** Where the pointer is over the map (CSS pixels in its box), and `amount`: 1 while it's there, easing to 0 once it leaves. */
+export type Pointer = { x: number; y: number; amount: number };
+
+/** How `flyTo` moves: a timed `"tween"` (default) that pulls back on long trips, or a `"smooth"` exponential approach at `rate` per second. */
+export type FlyOptions = {
+	/** seconds, for a tween (default: from the distance). 0 jumps. */
+	duration?: number;
+	easing?: "tween" | "smooth";
+	/** per second, for `"smooth"` (default 4) */
+	rate?: number;
+	/** put the camera's center at this point of the box (CSS pixels) rather than its middle */
+	at?: { x: number; y: number };
+};
+
+export type FitOptions = FlyOptions & {
+	/** space covered by other content, CSS pixels (default: the map's `padding`) */
+	padding?: Partial<Padding>;
+	/** CSS pixels kept clear around the places (default 110); ignored with `fill` */
+	margin?: number;
+	/** the fraction of the padded box the places fill, in place of `margin` */
+	fill?: number;
+	maxZoom?: number;
+	/** the zoom for a single place (default 4), or `"keep"` to only bring it to the middle of the padded box */
+	singleZoom?: number | "keep";
+	/** don't move if the places are already in the padded box (and, with `minFill`, take up at least that fraction of it) */
+	ifNeeded?: boolean | { minFill: number };
+};
+
 export type DitherMapOptions = {
 	/** a preset name, or overrides on the quiet preset */
 	style?: PresetName | Partial<DitherStyle>;
@@ -91,10 +124,25 @@ export type DitherMapOptions = {
 	/** fills the canvas under the land; `null` (default) leaves it transparent */
 	background?: string | null;
 	renderer?: RendererChoice;
-	minZoom?: number;
+	/** the furthest out (default 1), or `"home"`: no further out than the home view */
+	minZoom?: number | "home";
 	maxZoom?: number;
-	/** load the finer (1:50m) coastline once zoomed in far enough. Default true. */
-	detail?: boolean;
+	/**
+	 * `true` (default): pan round the world forever. `{ margin }`: stop `margin` degrees past the date line (measured at
+	 * the padded box's edges), with longitude left unwrapped, so the camera can report e.g. 195.
+	 */
+	wrap?: true | { margin: number };
+	/**
+	 * Near the minimum zoom, pull the center toward home, so zooming all the way out lands on the home view. The number
+	 * is how far above the minimum it starts, as a fraction of it (`true` is 0.25). Default off.
+	 */
+	homeSnap?: boolean | number;
+	/** space over the map covered by other content (a sidebar, a heading), CSS pixels: framing and `wrap` keep clear of it */
+	padding?: Partial<Padding>;
+	/** load the finer (1:50m) coastline once zoomed in far enough (default true), or `"idle"`: fetch it early, when the browser is idle */
+	detail?: boolean | "idle";
+	/** without WebGL 2 (drawing on the CPU), hold still as under reduced motion. Default false. */
+	freezeOnCpu?: boolean;
 	/** `"auto"` (default) follows `prefers-reduced-motion`. Frozen, nothing animates and camera moves jump. */
 	reducedMotion?: boolean | "auto";
 	layers?: MapLayer[];
@@ -132,6 +180,15 @@ export class DitherMap {
 	private _camera: Camera;
 	private _home: Camera;
 	private tween: Tween | null = null;
+	/** a smooth flight's destination, approached exponentially at `rate` */
+	private target: Camera | null = null;
+	private rate = 4;
+	/** the camera the layout was last built for: small moves in a smooth flight don't rebuild it */
+	private layoutCamera: Camera | null = null;
+	private cameraDirty = false;
+	private _padding: Padding;
+	private pointerState = { x: 0, y: 0, from: 0, to: 0, since: 0 };
+	private cpuFrozen = false;
 
 	private time = 0;
 	private lastNow: number | null = null;
@@ -158,9 +215,11 @@ export class DitherMap {
 		// resamples it. Smoothing turns a dither of one- or two-pixel dots grey; nearest neighbour keeps every dot whole.
 		canvas.style.imageRendering = "pixelated";
 		this.renderer = createDitherRenderer(options.renderer);
+		this.cpuFrozen = Boolean(options.freezeOnCpu) && this.renderer.kind === "cpu";
 		this._style = resolveStyle(options.style);
 		this._home = typeof options.home === "function" ? DEFAULT_HOME : (options.home ?? DEFAULT_HOME);
 		this._camera = { ...this._home };
+		this._padding = { top: 0, right: 0, bottom: 0, left: 0, ...options.padding };
 
 		for (const layer of options.layers ?? []) this.addLayer(layer);
 		this.watchMotion(options.reducedMotion ?? "auto");
@@ -168,6 +227,7 @@ export class DitherMap {
 
 		const container = options.container === false ? null : (options.container ?? canvas.parentElement);
 		if (container) this.watchSize(container);
+		if (options.detail === "idle") this.prefetchDetail();
 	}
 
 	// ---- state
@@ -185,6 +245,27 @@ export class DitherMap {
 	/** The resting view, which `goHome` flies back to. */
 	get home(): Readonly<Camera> {
 		return this._home;
+	}
+
+	/** Where the camera is headed: the end of the current flight, or where it is. */
+	get destination(): Readonly<Camera> {
+		return this.target ?? this.tween?.to ?? this._camera;
+	}
+
+	/** The camera is flying (a `flyTo`, or a smoothed zoom). */
+	get isMoving() {
+		return this.tween !== null || this.target !== null;
+	}
+
+	/** Space over the map covered by other content, CSS pixels. */
+	get padding(): Readonly<Padding> {
+		return this._padding;
+	}
+
+	/** Where the pointer is, as the interaction reports it. `amount` is 0 with no pointer over the map, and eases (8/s). */
+	get pointer(): Pointer {
+		const { x, y, from, to, since } = this.pointerState;
+		return { x, y, amount: to + (from - to) * Math.exp((-8 * (now() - since)) / 1000) };
 	}
 
 	/** The layers, in draw order. */
@@ -207,12 +288,12 @@ export class DitherMap {
 		return this.layout;
 	}
 
-	/** Nothing animates: reduced motion, or `setFrozen(true)`. */
 	/** Whether it's on screen. Off screen it draws nothing until it scrolls back. */
 	get isVisible() {
 		return this.visible;
 	}
 
+	/** Nothing animates: reduced motion, `setFrozen(true)`, or `freezeOnCpu` on the CPU renderer. */
 	get isFrozen() {
 		return this.frozen;
 	}
@@ -256,9 +337,28 @@ export class DitherMap {
 		this.invalidate("background");
 	}
 
+	/** The space covered by other content (a sidebar), CSS pixels: `fitBounds` and the `wrap` limit keep clear of it. */
+	setPadding(padding: Partial<Padding>) {
+		this._padding = { top: 0, right: 0, bottom: 0, left: 0, ...padding };
+	}
+
+	/** The interaction reports the pointer here (CSS pixels in the map's box); `null` when it leaves. Layers read `pointer`. */
+	setPointer(at: { x: number; y: number } | null) {
+		const state = this.pointerState;
+		const to = at ? 1 : 0;
+		if (at) {
+			state.x = at.x;
+			state.y = at.y;
+		}
+		if (to === state.to) return;
+		state.from = this.pointer.amount;
+		state.to = to;
+		state.since = now();
+	}
+
 	/** Changes the resting view. `move` flies there too (default: only if the camera is at the old home). In React, use the `home` prop. */
 	setHome(home: DitherMapOptions["home"], move?: boolean) {
-		const atHome = !this.tween && sameCamera(this._camera, this._home);
+		const atHome = !this.isMoving && sameCamera(this._camera, this._home);
 		this.options.home = home;
 		this._home = this.resolveHome();
 		this.layoutDirty = true;
@@ -306,8 +406,9 @@ export class DitherMap {
 		if (this.canvas.height !== h) this.canvas.height = h;
 
 		const home = this.resolveHome();
-		if (first || (!this.tween && sameCamera(this._camera, this._home))) this._camera = { ...home };
+		if (first || (!this.isMoving && sameCamera(this._camera, this._home))) this._camera = { ...home };
 		this._home = home;
+		this._camera = this.constrain(this._camera);
 		this.layoutDirty = true;
 		this.fresh = true;
 		if (this.frameListeners.size) this.causes.add("resize");
@@ -319,21 +420,36 @@ export class DitherMap {
 	/** Sets the camera at once. */
 	jumpTo(camera: Partial<Camera>) {
 		this.tween = null;
-		this._camera = this.constrain({ ...this._camera, ...camera });
+		this.target = null;
+		this._camera = this.constrain(this.pullHome({ ...this._camera, ...camera }));
 		this.cameraChanged();
 	}
 
-	/** Eases the camera there, pulling back on the way when it's a long trip. Jumps under reduced motion. */
-	flyTo(camera: Partial<Camera>, opts: { duration?: number } = {}) {
-		const target = this.constrain({ ...this._camera, ...camera });
+	/**
+	 * Moves the camera there: a tween that pulls back on long trips (default), or with `easing: "smooth"` an exponential
+	 * approach. `at` puts the center at a point of the box instead of its middle. Jumps under reduced motion.
+	 */
+	flyTo(camera: Partial<Camera>, opts: FlyOptions = {}) {
+		let next: Camera = { ...this._camera, ...camera };
+		if (opts.at) next = this.centeredAt(next, opts.at);
+		if (this.wrapMargin !== null) next.centerLon = this.reachableLon(next);
+		const target = this.constrain(this.pullHome(next));
 		if (this.frozen || this.size.width === 0 || opts.duration === 0) {
 			this.jumpTo(target);
 			return;
 		}
 
+		if (opts.easing === "smooth") {
+			this.tween = null;
+			this.target = target;
+			this.rate = opts.rate ?? 4;
+			this.invalidate("camera");
+			return;
+		}
+
 		const { width, height } = this.size;
 		// take the shortest way round the world
-		const lon = target.centerLon + 360 * Math.round((this._camera.centerLon - target.centerLon) / 360);
+		const lon = this.wrapMargin === null ? target.centerLon + 360 * Math.round((this._camera.centerLon - target.centerLon) / 360) : target.centerLon;
 		const from = { ...this._camera };
 		const to = { ...target, centerLon: lon };
 
@@ -345,25 +461,41 @@ export class DitherMap {
 		const duration = opts.duration ?? Math.min(2.4, Math.max(0.9, 0.9 + 0.45 * screens + 0.2 * zoomChange));
 		const dip = Math.min(1.1, 0.4 * Math.log1p(screens * 3));
 
+		this.target = null;
 		this.tween = { from, to, t: 0, duration, dip };
 		this.invalidate("camera");
 	}
 
-	/** Flies to fit these `[lon, lat]` places, inside `padding` (space covered by other content), with `margin` CSS pixels around them. */
-	fitBounds(
-		points: LonLat[],
-		opts: { padding?: Partial<Padding>; margin?: number; maxZoom?: number; duration?: number; singleZoom?: number } = {},
-	) {
-		const camera = cameraToFit(points, this.size.width, this.size.height, {
-			...opts,
-			minZoom: this.options.minZoom ?? 1,
+	/**
+	 * Flies to fit these `[lon, lat]` places inside the padding (space covered by other content), with `margin` CSS pixels
+	 * around them or filling `fill` of the box. `ifNeeded` leaves the camera alone when they're already in view.
+	 */
+	fitBounds(points: LonLat[], opts: FitOptions = {}) {
+		if (points.length === 0) return;
+		const { width, height } = this.size;
+		const padding = { ...this._padding, ...opts.padding };
+		if (opts.ifNeeded && this.inView(points, padding, opts.ifNeeded === true ? 0 : opts.ifNeeded.minFill)) return;
+
+		if (points.length === 1 && opts.singleZoom === "keep") {
+			const [lon, lat] = points[0];
+			const at = { x: (padding.left + width - padding.right) / 2, y: (padding.top + height - padding.bottom) / 2 };
+			this.flyTo({ zoom: this.destination.zoom, centerLon: lon, centerLat: lat }, { ...opts, at });
+			return;
+		}
+
+		const camera = cameraToFit(points, width, height, {
+			padding,
+			margin: opts.margin,
+			fill: opts.fill,
+			singleZoom: opts.singleZoom === "keep" ? undefined : opts.singleZoom,
+			minZoom: this.minZoom,
 			maxZoom: Math.min(opts.maxZoom ?? Infinity, this.options.maxZoom ?? 40),
 		});
-		if (camera) this.flyTo(camera, opts);
+		if (camera) this.flyTo(camera, { duration: opts.duration, easing: opts.easing, rate: opts.rate });
 	}
 
 	/** Flies back to the home view. */
-	goHome(opts?: { duration?: number }) {
+	goHome(opts?: FlyOptions) {
 		this.flyTo(this._home, opts);
 	}
 
@@ -377,23 +509,33 @@ export class DitherMap {
 		});
 	}
 
-	/** Wheel: zooms by `factor` about a point (CSS pixels), keeping the place under it where it is. */
-	zoomAt(x: number, y: number, factor: number) {
+	/**
+	 * Wheel: zooms by `factor` about a point (CSS pixels), keeping the place under it where it is. With `rate`, it eases
+	 * there (per second) instead of jumping, and zooms in a row add up.
+	 */
+	zoomAt(x: number, y: number, factor: number, opts: { rate?: number } = {}) {
 		const { width, height } = this.size;
 		const base = fitScale(width, height);
 		if (!base) return;
-		const zoom = this.clampZoom(this._camera.zoom * factor);
-		if (zoom === this._camera.zoom) return;
+		const smooth = Boolean(opts.rate) && !this.frozen;
+		// smoothed, each step starts from where the last one was going, so a quick run of wheel ticks adds up
+		const from = smooth ? (this.target ?? this._camera) : this._camera;
+		const zoom = this.clampZoom(from.zoom * factor);
+		if (zoom === from.zoom) return;
 
-		const before = base * this._camera.zoom;
-		const lon = this._camera.centerLon + (x - width / 2) / before / RAD;
-		const merc = mercatorY(this._camera.centerLat) - (y - height / 2) / before;
+		const before = base * from.zoom;
+		const lon = from.centerLon + (x - width / 2) / before / RAD;
+		const merc = mercatorY(from.centerLat) - (y - height / 2) / before;
 		const after = base * zoom;
-		this.jumpTo({
-			zoom,
-			centerLon: lon - (x - width / 2) / after / RAD,
-			centerLat: latFromMercator(merc + (y - height / 2) / after),
-		});
+		const next = { zoom, centerLon: lon - (x - width / 2) / after / RAD, centerLat: latFromMercator(merc + (y - height / 2) / after) };
+		if (!smooth) {
+			this.jumpTo(next);
+			return;
+		}
+		this.tween = null;
+		this.target = this.constrain(this.pullHome(next));
+		this.rate = opts.rate!;
+		this.invalidate("camera");
 	}
 
 	/** Called with the camera each time it changes (every frame of a flight). Returns an unsubscribe. */
@@ -425,23 +567,139 @@ export class DitherMap {
 		};
 	}
 
-	private clampZoom(zoom: number) {
-		return Math.min(this.options.maxZoom ?? 40, Math.max(this.options.minZoom ?? 1, zoom));
+	/** The furthest out the camera goes. */
+	get minZoom() {
+		const { minZoom } = this.options;
+		return minZoom === "home" ? this._home.zoom : (minZoom ?? 1);
 	}
 
-	/** Zoom within limits, longitude wrapped, and no further north or south than the land goes (the home view is always allowed). */
+	private get wrapMargin(): number | null {
+		const { wrap } = this.options;
+		return typeof wrap === "object" ? wrap.margin : null;
+	}
+
+	private clampZoom(zoom: number) {
+		return Math.min(this.options.maxZoom ?? 40, Math.max(this.minZoom, zoom));
+	}
+
+	/**
+	 * `homeSnap`: near the minimum zoom, the center is pulled toward home. Only for a camera asked for (a jump, a
+	 * flight's target, a zoom), not one being clamped again: pulled twice, it would be pulled further.
+	 */
+	private pullHome(camera: Camera): Camera {
+		const { homeSnap } = this.options;
+		const snap = homeSnap === true ? 0.25 : homeSnap || 0;
+		if (snap <= 0) return camera;
+		const zoom = this.clampZoom(camera.zoom);
+		const home = this._home;
+		// 0 at the minimum zoom, 1 from `snap` above it
+		const free = smoothstep((zoom / this.minZoom - 1) / snap);
+		if (free === 1) return camera;
+		if (free === 0) return { zoom, centerLon: home.centerLon, centerLat: home.centerLat };
+		const away = this.wrapMargin === null ? wrap180(camera.centerLon - home.centerLon) : camera.centerLon - home.centerLon;
+		const homeY = mercatorY(home.centerLat);
+		return {
+			zoom,
+			centerLon: home.centerLon + away * free,
+			centerLat: latFromMercator(homeY + (mercatorY(camera.centerLat) - homeY) * free),
+		};
+	}
+
+	/** With `wrap: { margin }`, the longitudes the center may take at a zoom: the margin past the date line, measured at the padded box's edges. */
+	private lonLimits(zoom: number): [number, number] {
+		const margin = this.wrapMargin ?? 0;
+		const home = this._home.centerLon;
+		const perDegree = fitScale(this.size.width, this.size.height) * zoom * RAD;
+		if (!perDegree) return [-Infinity, Infinity];
+		const { left, right } = this._padding;
+		const half = this.size.width / 2;
+		const west = -180 - margin + (half - left) / perDegree;
+		const east = 180 + margin - (half - right) / perDegree;
+		// the home view is always allowed
+		return [Math.min(west, home), Math.max(east, home)];
+	}
+
+	/**
+	 * With `wrap: { margin }`, which of the world's copies of a longitude to head for: the nearest one the limits allow,
+	 * so a flight goes the short way when it can, and never toward a copy it would be stopped short of.
+	 */
+	private reachableLon(camera: Camera) {
+		const [low, high] = this.lonLimits(this.clampZoom(camera.zoom));
+		const from = this._camera.centerLon;
+		let best = camera.centerLon;
+		let bestCost = Infinity;
+		for (let k = -2; k <= 2; k++) {
+			const lon = camera.centerLon + 360 * k;
+			// one the limits allow wins over any they don't; among those, the nearest
+			const outside = lon < low ? low - lon : lon > high ? lon - high : 0;
+			const cost = outside * 1e6 + Math.abs(lon - from);
+			if (cost < bestCost) {
+				bestCost = cost;
+				best = lon;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * Zoom within limits; longitude wrapped, or kept within `wrap`'s margin; and no further north or south than the land
+	 * goes. The home view is always allowed. Clamping a clamped camera leaves it as it is.
+	 */
 	private constrain(camera: Camera): Camera {
 		const zoom = this.clampZoom(camera.zoom);
-		const { height } = this.size;
-		let centerLat = camera.centerLat;
-		if (height > 0) {
-			const half = height / 2 / (fitScale(this.size.width, height) * zoom);
-			const home = mercatorY(this._home.centerLat);
-			const low = Math.min(MERCATOR_RANGE.min + half, home);
-			const high = Math.max(MERCATOR_RANGE.max - half, home);
-			centerLat = latFromMercator(Math.min(high, Math.max(low, mercatorY(centerLat))));
+		const { width, height } = this.size;
+		const margin = this.wrapMargin;
+		if (!width || !height) return { zoom, centerLon: margin === null ? wrap180(camera.centerLon) : camera.centerLon, centerLat: camera.centerLat };
+
+		let lon = camera.centerLon;
+		if (margin === null) lon = wrap180(lon);
+		else {
+			const [low, high] = this.lonLimits(zoom);
+			lon = Math.min(high, Math.max(low, lon));
 		}
-		return { zoom, centerLon: wrap180(camera.centerLon), centerLat };
+
+		const scale = fitScale(width, height) * zoom;
+		const homeY = mercatorY(this._home.centerLat);
+		const y = mercatorY(camera.centerLat);
+		const half = height / 2 / scale;
+		const low = Math.min(MERCATOR_RANGE.min + half, homeY);
+		const high = Math.max(MERCATOR_RANGE.max - half, homeY);
+		const clampedY = Math.min(high, Math.max(low, y));
+		// unchanged, the latitude is passed through rather than round-tripped through Mercator
+		const centerLat = clampedY === y ? camera.centerLat : latFromMercator(clampedY);
+		return { zoom, centerLon: lon, centerLat };
+	}
+
+	/** The camera that puts `camera`'s center at a point of the box, at its zoom. */
+	private centeredAt(camera: Camera, at: { x: number; y: number }): Camera {
+		const { width, height } = this.size;
+		const scale = fitScale(width, height) * camera.zoom;
+		if (!scale) return camera;
+		return {
+			zoom: camera.zoom,
+			centerLon: camera.centerLon - (at.x - width / 2) / scale / RAD,
+			centerLat: latFromMercator(mercatorY(camera.centerLat) - (height / 2 - at.y) / scale),
+		};
+	}
+
+	/** Whether every place is inside the padded box at the camera's destination, and together fill at least `minFill` of it. */
+	private inView(points: LonLat[], padding: Padding, minFill: number) {
+		const { width, height } = this.size;
+		const dest = this.destination;
+		const scale = fitScale(width, height) * dest.zoom;
+		if (!scale) return false;
+		const box = { left: padding.left, right: width - padding.right, top: padding.top, bottom: height - padding.bottom };
+		let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+		for (const [lon, lat] of points) {
+			const x = width / 2 + wrap180(lon - dest.centerLon) * RAD * scale;
+			const y = height / 2 - (mercatorY(lat) - mercatorY(dest.centerLat)) * scale;
+			if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
+			minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+			minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+		}
+		if (points.length < 2 || minFill <= 0) return true;
+		const taken = Math.max((maxX - minX) / (box.right - box.left), (maxY - minY) / (box.bottom - box.top));
+		return taken >= minFill;
 	}
 
 	private resolveHome(): Camera {
@@ -451,12 +709,16 @@ export class DitherMap {
 	}
 
 	private cameraChanged() {
-		this.layoutDirty = true;
+		this.cameraDirty = true;
 		for (const listener of this.cameraListeners) listener(this._camera);
 		this.invalidate("camera");
 	}
 
 	private stepCamera(dt: number) {
+		if (this.target) {
+			this.stepToward(this.target, dt);
+			return;
+		}
 		const tween = this.tween;
 		if (!tween) return;
 
@@ -471,13 +733,59 @@ export class DitherMap {
 			const logZoom = Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * e - tween.dip * Math.sin(Math.PI * t);
 			const y = mercatorY(from.centerLat) + (mercatorY(to.centerLat) - mercatorY(from.centerLat)) * e;
 			this._camera = {
-				zoom: Math.max(this.options.minZoom ?? 1, Math.exp(logZoom)),
+				zoom: Math.max(this.minZoom, Math.exp(logZoom)),
 				centerLon: from.centerLon + (to.centerLon - from.centerLon) * e,
 				centerLat: latFromMercator(y),
 			};
 		}
-		this.layoutDirty = true;
+		this.cameraDirty = true;
 		for (const listener of this.cameraListeners) listener(this._camera);
+	}
+
+	/** One step of a smooth flight: an exponential approach in longitude, Mercator y and log zoom, landing once within a quarter pixel. */
+	private stepToward(target: Camera, dt: number) {
+		if (dt <= 0) return;
+		const cur = this._camera;
+		const t = 1 - Math.exp(-dt * this.rate);
+		const wrapping = this.wrapMargin === null;
+		const dLon = wrapping ? wrap180(target.centerLon - cur.centerLon) : target.centerLon - cur.centerLon;
+		const y0 = mercatorY(cur.centerLat);
+		const dY = mercatorY(target.centerLat) - y0;
+		const z0 = Math.log(cur.zoom);
+		const dZ = Math.log(target.zoom) - z0;
+
+		const scale = fitScale(this.size.width, this.size.height) * cur.zoom;
+		const left = 1 - t;
+		const settled = Math.abs(dLon * left) * RAD * scale < 0.25 && Math.abs(dY * left) * scale < 0.25 && Math.abs(dZ * left) < 0.002;
+		if (settled) {
+			this._camera = { ...target };
+			this.target = null;
+		} else {
+			const lon = cur.centerLon + dLon * t;
+			this._camera = {
+				zoom: Math.exp(z0 + dZ * t),
+				centerLon: wrapping ? wrap180(lon) : lon,
+				centerLat: latFromMercator(y0 + dY * t),
+			};
+		}
+		this.cameraDirty = true;
+		for (const listener of this.cameraListeners) listener(this._camera);
+	}
+
+	/**
+	 * Whether the camera moved enough since the layout was built to build it again. In flight, under a third of a pixel
+	 * (or a tiny zoom) waits for the next frame: the long tail of a smooth flight would otherwise rebuild every frame for
+	 * nothing. At rest any change counts, so it always ends up exact.
+	 */
+	private cameraMoved() {
+		const a = this.layoutCamera;
+		const b = this._camera;
+		if (!a) return true;
+		if (!this.isMoving) return a.zoom !== b.zoom || a.centerLon !== b.centerLon || a.centerLat !== b.centerLat;
+		const scale = fitScale(this.size.width, this.size.height) * b.zoom;
+		const dx = Math.abs(wrap180(b.centerLon - a.centerLon)) * RAD * scale;
+		const dy = Math.abs(mercatorY(b.centerLat) - mercatorY(a.centerLat)) * scale;
+		return dx > 0.35 || dy > 0.35 || Math.abs(Math.log(b.zoom / a.zoom)) > 0.002;
 	}
 
 	// ---- frames
@@ -519,7 +827,7 @@ export class DitherMap {
 		this.time += dt;
 
 		this.stepCamera(dt);
-		const rebuilt = this.layoutDirty || !this.layout;
+		const rebuilt = this.layoutDirty || !this.layout || (this.cameraDirty && this.cameraMoved());
 		if (rebuilt) this.rebuild();
 		const layout = this.layout!;
 		const reshaded = this.fresh;
@@ -531,12 +839,12 @@ export class DitherMap {
 			dt,
 			style: this._style,
 			cell: this.renderer.cellSize,
-			moving: this.tween !== null,
+			moving: this.isMoving,
 			frozen: this.frozen,
 		};
 
 		const noise = !this.frozen && this._style.noiseSpeed > 0;
-		let more = this.tween !== null || noise;
+		let more = this.isMoving || noise;
 		const awake: string[] = [];
 		const updateMs: number[] = [];
 		for (const layer of this._layers) {
@@ -573,7 +881,7 @@ export class DitherMap {
 		ctx.globalAlpha = 1;
 
 		if (timing) {
-			if (this.tween) awake.unshift("camera");
+			if (this.isMoving) awake.unshift("camera");
 			if (noise) awake.unshift("noise");
 			const causes = this.causes.size ? [...this.causes] : ["render"];
 			this.causes.clear();
@@ -598,6 +906,8 @@ export class DitherMap {
 	private rebuild() {
 		const { width, height, dpr } = this.size;
 		this.layout = createLayout(width, height, dpr, this._camera);
+		this.layoutCamera = { ...this._camera };
+		this.cameraDirty = false;
 
 		const wantsDetail = this.options.detail !== false && this.layout.scale > DETAIL_SCALE;
 		if (wantsDetail && !fineRings()) {
@@ -635,7 +945,7 @@ export class DitherMap {
 			dt: 0,
 			style: this._style,
 			cell: this.renderer.cellSize,
-			moving: this.tween !== null,
+			moving: this.isMoving,
 			frozen: this.frozen,
 		};
 		for (let i = this._layers.length - 1; i >= 0; i--) {
@@ -650,24 +960,27 @@ export class DitherMap {
 
 	/** Stops or restarts animation; a flight in progress lands at once. In React, use the `reducedMotion` prop. */
 	setFrozen(frozen: boolean) {
+		frozen ||= this.cpuFrozen;
 		if (frozen === this.frozen) return;
 		this.frozen = frozen;
-		if (frozen && this.tween) {
-			this._camera = this.constrain(this.tween.to);
+		if (frozen && this.isMoving) {
+			this._camera = this.constrain(this.destination);
 			this.tween = null;
-			this.layoutDirty = true;
+			this.target = null;
+			this.cameraDirty = true;
 		}
 		this.invalidate("motion");
 	}
 
 	private watchMotion(setting: boolean | "auto") {
 		if (setting !== "auto") {
-			this.frozen = setting;
+			this.frozen = setting || this.cpuFrozen;
 			return;
 		}
+		this.frozen = this.cpuFrozen;
 		if (typeof matchMedia !== "function") return;
 		const query = matchMedia("(prefers-reduced-motion: reduce)");
-		this.frozen = query.matches;
+		this.frozen = query.matches || this.cpuFrozen;
 		const change = () => this.setFrozen(query.matches);
 		query.addEventListener("change", change);
 		this.cleanups.push(() => query.removeEventListener("change", change));
@@ -688,6 +1001,21 @@ export class DitherMap {
 		});
 		observer.observe(this.canvas);
 		this.cleanups.push(() => observer.disconnect());
+	}
+
+	/** Fetches the finer coastline once the browser is idle (or after 4 s), so the first zoom in is already sharp. */
+	private prefetchDetail() {
+		if (typeof window === "undefined") return;
+		const load = () => {
+			if (!this.destroyed) void loadLandDetail();
+		};
+		if (typeof requestIdleCallback === "function") {
+			const id = requestIdleCallback(load, { timeout: 4000 });
+			this.cleanups.push(() => cancelIdleCallback(id));
+		} else {
+			const id = setTimeout(load, 1500);
+			this.cleanups.push(() => clearTimeout(id));
+		}
 	}
 
 	private watchSize(container: HTMLElement) {

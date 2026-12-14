@@ -22,7 +22,7 @@ export type DitherStyle = {
 	bayer: BayerSize;
 };
 
-/** Quiet: sits behind content (skyfares' route map). */
+/** Quiet: sits behind content, such as a route map under a page's text. */
 export const QUIET_STYLE: DitherStyle = {
 	landColor: "#b8c6dc",
 	landAlpha: 0.28,
@@ -36,7 +36,7 @@ export const QUIET_STYLE: DitherStyle = {
 	bayer: 2,
 };
 
-/** Vivid, drifting, fine-grained: a hero background (m1ke.co's flight map). */
+/** Vivid, drifting, fine-grained: a hero background. */
 export const HERO_STYLE: DitherStyle = {
 	landColor: "#b19eef",
 	landAlpha: 0.55,

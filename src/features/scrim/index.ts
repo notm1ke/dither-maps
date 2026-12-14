@@ -1,1 +1,1 @@
-export { ScrimLayer, type Rect, type ScrimOptions } from "./scrim-layer";
+export { ScrimLayer, type Rect, type ScrimOptions, type ScrimPadding } from "./scrim-layer";

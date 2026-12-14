@@ -47,4 +47,23 @@ describe("countries", () => {
 		// cached: the same object each time
 		expect(countryBorders(false, false)).toBe(shared);
 	});
+
+	test('highlights can ease in and out at rates with curve "exp"', () => {
+		const layer = new CountriesLayer({ fade: { in: 14, out: 8, curve: "exp" } });
+		layer.set(["France"]);
+		const frames = settle(layer, { dt: 1 / 60 });
+		expect(frames).toBeGreaterThan(5);
+		expect(frames).toBeLessThan(60);
+	});
+
+	test("a hit test on the same point and view is remembered, and kept while the camera flies", () => {
+		const layer = new CountriesLayer();
+		const state = frame();
+		const [x, y] = state.layout.project(2.35, 48.85);
+		expect(layer.hitTest(x, y, state)).toBe("France");
+		// while flying, the view changes under a pointer that hasn't moved: what's pointed at stays
+		const flying = frame({ moving: true }, { zoom: 1.2, centerLon: 40, centerLat: 30 });
+		expect(layer.hitTest(x, y, flying)).toBe("France");
+		expect(layer.hitTest(x, y, frame({}, { zoom: 1.2, centerLon: 40, centerLat: 30 }))).not.toBe("France");
+	});
 });

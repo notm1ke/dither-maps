@@ -1,7 +1,6 @@
 'use client';
-import { useState } from 'react';
 import { DitherMap, Weighted } from 'dither-maps/react';
-import { AIRPORTS, Frame, useInk, type Iata } from './shared';
+import { AIRPORTS, AirportTip, Frame, Tip, useInk, type Iata } from './shared';
 
 // made-up visitors per airport, for something to look at
 const VISITS: Partial<Record<Iata, number>> = {
@@ -26,14 +25,18 @@ export interface WeightedDemoProps {
 
 export function WeightedDemo({ radius = 900, alpha, landOnly = true, color }: WeightedDemoProps) {
   const theme = useInk();
-  const [hovered, setHovered] = useState<string | null>(null);
   return (
     <Frame>
       <DitherMap mapStyle={{ landColor: theme.land, landAlpha: theme.alpha }} interactive style={{ height: '100%' }}>
-        <Weighted points={POINTS} radius={radius} alpha={alpha} landOnly={landOnly} color={color || theme.ink} onHover={setHovered} />
-        <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">
-          {hovered ? `${hovered}: ${VISITS[hovered as Iata]} visits` : 'hover the warm spots'}
-        </span>
+        <Weighted points={POINTS} radius={radius} alpha={alpha} landOnly={landOnly} color={color || theme.ink} />
+        <Tip>
+          {(hit) => (
+            <>
+              <AirportTip code={hit.id} /> · {VISITS[hit.id as Iata]} visits
+            </>
+          )}
+        </Tip>
+        <span className="pointer-events-none absolute left-3 top-2 font-mono text-xs text-fd-muted-foreground">hover the warm spots</span>
       </DitherMap>
     </Frame>
   );

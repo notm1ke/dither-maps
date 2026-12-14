@@ -1,5 +1,17 @@
-export { DitherMap, type DitherMapOptions, type FrameReport, type FrameState, type Hit, type HitReport, type MapLayer } from "./engine";
-export { attachInteraction, type InteractionOptions } from "./interaction";
+export {
+	DitherMap,
+	type DitherMapOptions,
+	type FitOptions,
+	type FlyOptions,
+	type FrameReport,
+	type FrameState,
+	type Hit,
+	type HitReport,
+	type MapLayer,
+	type Pointer,
+} from "./engine";
+export { attachInteraction, type InteractionOptions, type PointerType } from "./interaction";
+export { fadeToward, type Fade } from "./fade";
 
 export { ArcsLayer, type Arc, type ArcsOptions } from "./layers/arcs";
 export { PinsLayer, type Pin, type PinsOptions } from "./layers/pins";

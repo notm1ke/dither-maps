@@ -1,5 +1,6 @@
 import type { DitherMap, FrameState, MapLayer } from "../engine";
 import { distanceToSegment, greatCircle, type Layout, type LonLat } from "../geo";
+import { applyOptions } from "../options";
 
 export type Arc = {
 	id: string;
@@ -35,6 +36,17 @@ const defaultAlpha = (arc: Arc, highlighted: boolean | null) => {
 	return highlighted ? 1 : 0.1 + 0.06 * (arc.weight ?? 0.5);
 };
 
+/** what an option goes back to when it's not given */
+const DEFAULTS = {
+	color: "#ffffff",
+	width: 1.25,
+	activeWidth: 2,
+	drawIn: 0.9,
+	waitForCamera: true,
+	alpha: defaultAlpha,
+	hitTolerance: 7,
+};
+
 /** Great-circle arcs that draw in, with highlighting and hit testing. Arcs over the antimeridian are drawn on both sides. */
 export class ArcsLayer implements MapLayer {
 	readonly id: string;
@@ -47,16 +59,7 @@ export class ArcsLayer implements MapLayer {
 
 	constructor(arcs: Arc[] = [], opts: ArcsOptions = {}) {
 		this.id = opts.id ?? "arcs";
-		this.opts = {
-			color: "#ffffff",
-			width: 1.25,
-			activeWidth: 2,
-			drawIn: 0.9,
-			waitForCamera: true,
-			alpha: defaultAlpha,
-			hitTolerance: 7,
-			...opts,
-		};
+		this.opts = applyOptions({ ...DEFAULTS }, opts, DEFAULTS);
 		this.set(arcs);
 	}
 
@@ -69,7 +72,7 @@ export class ArcsLayer implements MapLayer {
 	}
 
 	setOptions(opts: Partial<ArcsOptions>) {
-		Object.assign(this.opts, opts);
+		applyOptions(this.opts, opts, DEFAULTS);
 		this.map?.invalidate(this.id);
 	}
 
