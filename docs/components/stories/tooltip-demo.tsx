@@ -2,7 +2,7 @@
 import type { Arc } from 'dither-maps';
 import { Arcs, Countries, DitherMap, FitBounds, Pins, Tooltip, useTooltip } from 'dither-maps/react';
 import type { Hit } from 'dither-maps';
-import { AirportTip, Frame, Hint, ll, RouteTip, Tip, useInk } from './shared';
+import { AirportTip, Frame, Hint, ll, RouteTip, Tip, useDark, useInk } from './shared';
 
 const ARCS: Arc[] = [
   { id: 'JFK-LHR', from: ll('JFK'), to: ll('LHR'), weight: 0.7 },
@@ -22,6 +22,10 @@ export interface TooltipDemoProps {
 const Content = ({ hit }: { hit: Hit }) =>
   hit.layer === 'pins' ? <AirportTip code={hit.id} /> : hit.layer === 'arcs' ? <RouteTip id={hit.id} /> : <>{hit.id}</>;
 
+// the built-in box is dark unless told otherwise. On the light theme it gets light colors through its own props, so it
+// follows the page like the other demos' tooltips do
+const LIGHT_BOX = { background: 'rgba(255, 255, 255, 0.94)', color: '#171717', style: { border: '1px solid rgba(0, 0, 0, 0.1)' } };
+
 /** a tooltip of your own: `useTooltip` keeps it by the pointer and says when to show it */
 function CustomTooltip({ layer }: { layer?: string }) {
   const { ref, visible, hit } = useTooltip({ layer });
@@ -40,6 +44,7 @@ function CustomTooltip({ layer }: { layer?: string }) {
 
 export function TooltipDemo({ look = 'default', layers = 'all' }: TooltipDemoProps) {
   const theme = useInk();
+  const box = useDark() ? {} : LIGHT_BOX;
   const layer = layers === 'all' ? undefined : layers;
   return (
     <Frame>
@@ -48,7 +53,7 @@ export function TooltipDemo({ look = 'default', layers = 'all' }: TooltipDemoPro
         <Arcs arcs={ARCS} color={theme.ink} />
         <Pins pins={PINS} ink={theme.ink} halo={theme.halo} />
         <FitBounds arcs={ARCS} margin={24} />
-        {look === 'default' && <Tooltip layer={layer}>{(hit) => <Content hit={hit} />}</Tooltip>}
+        {look === 'default' && <Tooltip layer={layer} {...box}>{(hit) => <Content hit={hit} />}</Tooltip>}
         {look === 'class' && <Tip layer={layer}>{(hit) => <Content hit={hit} />}</Tip>}
         {look === 'custom' && <CustomTooltip layer={layer} />}
         <Hint>hover a pin, an arc or a country</Hint>
